@@ -92,7 +92,12 @@ async function send<T>(
       };
     }
 
-    return { success: true, data: body as T };
+    return {
+      success: true,
+      data: body as T,
+      // fetch's Headers yields lowercase names.
+      headers: Object.fromEntries(response.headers.entries()),
+    };
   } catch (error) {
     return {
       success: false,

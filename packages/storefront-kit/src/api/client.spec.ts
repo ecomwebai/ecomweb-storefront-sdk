@@ -366,3 +366,26 @@ describe("ApiClient — private routes", () => {
     expect(calls).toHaveLength(1);
   });
 });
+
+describe("ApiClient — response headers", () => {
+  beforeEach(() => {
+    nextHeaders.cookies.mockReset().mockResolvedValue(jar({}));
+    nextHeaders.headers.mockReset().mockResolvedValue(new Headers());
+  });
+
+  it("passes the response headers on, so totals can be read", async () => {
+    const client = new ApiClient("http://api.test");
+    client.getAxiosInstance().defaults.adapter = async config => ({
+      data: [{ id: 1 }],
+      status: 200,
+      statusText: "OK",
+      headers: { "X-Total-Count": "250", "content-type": "application/json" },
+      config,
+    });
+
+    const res = await client.get<any[]>("/storefront/stores/s/blog/posts/1/comments");
+
+    expect(res.success).toBe(true);
+    expect(res.headers?.["x-total-count"]).toBe("250");
+  });
+});

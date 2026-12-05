@@ -1,5 +1,16 @@
 # @ecomweb/storefront-kit
 
+## 0.16.0
+
+### Minor Changes
+
+- 079bed4: Blog comments can be paged: `blog.getPostComments` and `blog.getPostCommentsAuth` take `limit`, `offset` and `sort_order` (`desc` for newest first), and the new `blog.getPostCommentsPage` returns the page with the total from `X-Total-Count`. `ApiResponse` gains optional `headers`, which the storefront-kit clients now fill in.
+
+### Patch Changes
+
+- Updated dependencies [079bed4]
+  - @ecomweb/sdk@0.16.0
+
 ## 0.15.0
 
 ### Minor Changes

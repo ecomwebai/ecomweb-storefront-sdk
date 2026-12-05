@@ -70,7 +70,7 @@ Needs kit 0.15.0. Carts, checkout, orders and accounts need a storefront
   && ecomweb-check-client-bundle"`): it fails the build if a secret ended up
   in the client output.
 
-See [docs/storefront-keys.md](../../docs/storefront-keys.md).
+See [API keys](https://developers.ecomweb.app/guides/api-keys/) on the developer site.
 
 ## Coming soon stores and store previews
 

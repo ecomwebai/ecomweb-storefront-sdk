@@ -17,6 +17,12 @@ export interface ApiResponse<T = any> {
   data?: T;
   error?: ApiError;
   success: boolean;
+  /**
+   * The response headers, names in lowercase, when the HTTP client passes
+   * them on. Read for totals such as `x-total-count`; optional, so a client
+   * that leaves them out still works.
+   */
+  headers?: Record<string, string>;
 }
 
 export interface IHttpClient {

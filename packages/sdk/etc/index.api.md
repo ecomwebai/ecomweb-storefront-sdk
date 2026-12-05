@@ -127,6 +127,7 @@ export interface ApiResponse<T = any> {
     data?: T;
     // (undocumented)
     error?: ApiError;
+    headers?: Record<string, string>;
     // (undocumented)
     success: boolean;
 }
@@ -359,8 +360,11 @@ export class BlogApi {
         include_seo_metadata?: boolean;
         include_products?: boolean;
     }): Promise<BlogPost | null>;
-    getPostComments(storeRef: string, postId: number): Promise<any[]>;
-    getPostCommentsAuth(storeRef: string, postId: number): Promise<any[]>;
+    getPostComments(storeRef: string, postId: number, query?: BlogPostCommentsQuery): Promise<any[]>;
+    getPostCommentsAuth(storeRef: string, postId: number, query?: BlogPostCommentsQuery): Promise<any[]>;
+    getPostCommentsPage(storeRef: string, postId: number, query?: BlogPostCommentsQuery, options?: {
+        asCustomer?: boolean;
+    }): Promise<BlogPostCommentsPage>;
     getPosts(storeRef: string, query?: Partial<BlogPostQueryParams>): Promise<PaginatedResponse<BlogPost>>;
     getTags(storeRef: string, query?: BlogTagQueryParams): Promise<PaginatedResponse<BlogTag>>;
     protected publicHttp: IHttpClient;
@@ -464,6 +468,20 @@ export const blogPostCategorySchema: z.ZodObject<{
     blog_post_id: z.ZodInt32;
     blog_category_id: z.ZodInt32;
 }, z.core.$strip>;
+
+// @public
+export interface BlogPostCommentsPage {
+    // (undocumented)
+    items: any[];
+    total: number | null;
+}
+
+// @public
+export interface BlogPostCommentsQuery {
+    limit?: number;
+    offset?: number;
+    sort_order?: "asc" | "desc";
+}
 
 // @public (undocumented)
 export interface BlogPostQueryParams extends BaseQueryParams {

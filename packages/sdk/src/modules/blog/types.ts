@@ -35,6 +35,23 @@ export interface BlogPostQueryParams extends BaseQueryParams {
   include_author?: boolean;
 }
 
+/** Paging and order for a post's comments. */
+export interface BlogPostCommentsQuery {
+  /** At most 100 (the default); a larger value is lowered to 100. */
+  limit?: number;
+  /** Comments to skip. Defaults to 0. */
+  offset?: number;
+  /** `asc` (oldest first, the default) or `desc` (newest first). */
+  sort_order?: "asc" | "desc";
+}
+
+/** One page of a post's comments, with the total across all pages. */
+export interface BlogPostCommentsPage {
+  items: any[];
+  /** Every comment the caller can see on the post, across all pages; `null` when the HTTP client does not pass response headers on. */
+  total: number | null;
+}
+
 export interface BlogCategoryQueryParams extends BaseQueryParams {
   include_post_counts?: boolean;
 }

@@ -10,6 +10,8 @@ export interface ApiResponse<T = any> {
   data?: T;
   error?: ApiError;
   success: boolean;
+  /** The response headers, names in lowercase (totals ride in `x-total-count`). */
+  headers?: Record<string, string>;
 }
 
 export interface RequestConfig {

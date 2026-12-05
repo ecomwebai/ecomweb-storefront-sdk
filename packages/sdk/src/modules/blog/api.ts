@@ -9,6 +9,8 @@ import type {
   BlogPostQueryParams,
   BlogCategoryQueryParams,
   BlogTagQueryParams,
+  BlogPostCommentsQuery,
+  BlogPostCommentsPage,
 } from "./types";
 
 /**
@@ -108,31 +110,84 @@ export class BlogApi {
   }
 
   /**
-   * Lists the approved comments of a post, as an anonymous visitor.
+   * Lists the approved comments of a post, as an anonymous visitor. Returns at
+   * most 100 per call, oldest first unless `sort_order` is `desc`; use
+   * {@link BlogApi.getPostCommentsPage} for the total.
    *
    * @param storeRef - the store's ref or handle
    * @param postId - the post id
+   * @param query - `limit` (at most 100), `offset` and `sort_order`
    * @returns The comments; throws {@link ApiClientError} when the API answers with an error
    */
-  async getPostComments(storeRef: string, postId: number): Promise<any[]> {
-    const res = await this.publicHttp.get<any[]>(
-      `/storefront/stores/${storeRef}/blog/posts/${postId}/comments`
-    );
-    return unwrap(res);
+  async getPostComments(
+    storeRef: string,
+    postId: number,
+    query: BlogPostCommentsQuery = {}
+  ): Promise<any[]> {
+    return unwrap(await this.fetchComments(this.publicHttp, storeRef, postId, query));
   }
 
   /**
-   * Lists the approved comments of a post, sending the signed-in customer's credentials.
+   * Lists the approved comments of a post, sending the signed-in customer's
+   * credentials, so that customer's own comments still waiting for approval
+   * are included. Paging as in {@link BlogApi.getPostComments}.
    *
    * @param storeRef - the store's ref or handle
    * @param postId - the post id
+   * @param query - `limit` (at most 100), `offset` and `sort_order`
    * @returns The comments; throws {@link ApiClientError} when the API answers with an error
    */
-  async getPostCommentsAuth(storeRef: string, postId: number): Promise<any[]> {
-    const res = await this.authHttp.get<any[]>(
-      `/storefront/stores/${storeRef}/blog/posts/${postId}/comments`
+  async getPostCommentsAuth(
+    storeRef: string,
+    postId: number,
+    query: BlogPostCommentsQuery = {}
+  ): Promise<any[]> {
+    return unwrap(await this.fetchComments(this.authHttp, storeRef, postId, query));
+  }
+
+  /**
+   * One page of a post's comments with the total across all pages, for
+   * "load more" or a comment count. Set `asCustomer` to include the signed-in
+   * customer's own pending comments, as {@link BlogApi.getPostCommentsAuth} does.
+   *
+   * @param storeRef - the store's ref or handle
+   * @param postId - the post id
+   * @param query - `limit` (at most 100), `offset` and `sort_order`
+   * @param options - `asCustomer` sends the signed-in customer's credentials
+   * @returns The page and the total (`null` when the HTTP client does not pass response headers on); throws {@link ApiClientError} when the API answers with an error
+   */
+  async getPostCommentsPage(
+    storeRef: string,
+    postId: number,
+    query: BlogPostCommentsQuery = {},
+    options: { asCustomer?: boolean } = {}
+  ): Promise<BlogPostCommentsPage> {
+    const res = await this.fetchComments(
+      options.asCustomer ? this.authHttp : this.publicHttp,
+      storeRef,
+      postId,
+      query
     );
-    return unwrap(res);
+    const items = unwrap(res);
+    const header = res.headers?.["x-total-count"];
+    const total = header != null && header !== "" ? Number(header) : NaN;
+    return { items, total: Number.isFinite(total) ? total : null };
+  }
+
+  private fetchComments(
+    http: IHttpClient,
+    storeRef: string,
+    postId: number,
+    query: BlogPostCommentsQuery
+  ) {
+    const qsStr = stringify({
+      limit: query.limit,
+      offset: query.offset,
+      sort_order: query.sort_order,
+    });
+    return http.get<any[]>(
+      `/storefront/stores/${storeRef}/blog/posts/${postId}/comments${qsStr ? "?" + qsStr : ""}`
+    );
   }
 }
 

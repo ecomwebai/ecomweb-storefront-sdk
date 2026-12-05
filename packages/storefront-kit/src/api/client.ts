@@ -196,6 +196,9 @@ class ApiClient implements AuthenticatedApiClient {
     return {
       success: true,
       data: response.data,
+      // Totals ride in headers (`x-total-count`); axios already lowercases
+      // the names.
+      headers: plainHeaders(response.headers),
     };
   }
 
@@ -379,3 +382,19 @@ export function createStoreApiClient(storeRef: string): ApiClient {
 
 // Export the class for custom instances
 export { ApiClient };
+
+/** Axios headers as a plain record of lowercase names to string values. */
+function plainHeaders(headers: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  const source =
+    headers && typeof (headers as { toJSON?: unknown }).toJSON === "function"
+      ? (headers as { toJSON(): Record<string, unknown> }).toJSON()
+      : ((headers ?? {}) as Record<string, unknown>);
+  for (const [name, value] of Object.entries(source)) {
+    if (value == null) continue;
+    out[name.toLowerCase()] = Array.isArray(value)
+      ? value.join(", ")
+      : String(value);
+  }
+  return out;
+}

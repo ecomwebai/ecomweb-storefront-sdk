@@ -159,6 +159,8 @@ export type {
   BlogPostQueryParams,
   BlogCategoryQueryParams,
   BlogTagQueryParams,
+  BlogPostCommentsQuery,
+  BlogPostCommentsPage,
 } from "./modules/blog/types";
 
 export type {
