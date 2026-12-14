@@ -21,7 +21,7 @@ export class MenusApi {
     ref: string,
     includeItems = true
   ): Promise<StoreMenu | null> {
-    const query = includeItems ? "?include_items=true" : "";
+    const query = `?include_items=${includeItems ? "true" : "false"}`;
     const res = await this.http.get<StoreMenu>(
       `/storefront/stores/${storeRef}/menus/ref/${encodeURIComponent(ref)}${query}`
     );

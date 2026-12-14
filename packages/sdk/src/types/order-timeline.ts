@@ -1,11 +1,12 @@
+// Maintainers (not published): the vocabulary is owned by
+// ecomweb-contracts/src/types/order-timeline.ts; this copy is kept in parity,
+// and the API pins it in order-event-type-vocabulary.contract.spec.ts.
 /**
- * The order timeline: status history plus internal staff comments, served to
- * admin clients by `GET stores/:storeRef/orders/:id/timeline`.
+ * The order timeline: status history plus staff comments. The timeline is
+ * merchant-side only; the Storefront API does not serve it.
  *
- * The vocabulary is owned by `ecomweb-contracts/src/types/order-timeline.ts`;
- * this copy is kept in parity, and the API pins it in
- * `order-event-type-vocabulary.contract.spec.ts`. Types only: the dashboard calls the admin routes through its own
- * client.
+ * The API is tested against this vocabulary. Types only: no SDK method returns
+ * them.
  */
 export const ORDER_EVENT_TYPES = [
   "placed",

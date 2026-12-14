@@ -21,8 +21,7 @@ import { z } from "zod";
  * Status Flow:
  * draft → active → unlisted
  *
- * State transitions are enforced by the product state machine:
- * @see apps/api/src/modules/catalog/domain/validators/product-status-state-machine.ts
+ * The API enforces the allowed transitions between these states.
  */
 export const productStatusSchema = z.enum([
   "draft", // Work in progress, not visible to customers

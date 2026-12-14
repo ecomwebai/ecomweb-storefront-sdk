@@ -773,15 +773,6 @@ export interface CartApiResponse {
 }
 
 // @public
-export class CategoriesApi {
-    constructor(http: IHttpClient);
-    getAll(storeRef: string, activeOnly?: boolean): Promise<Category[]>;
-    getAllPaginated(storeRef: string, params?: CategoryQueryParams): Promise<PaginatedResponse<Category>>;
-    getById(storeRef: string, categoryId: number): Promise<Category | null>;
-    getBySlug(storeRef: string, slug: string): Promise<Category | null>;
-}
-
-// @public
 export interface Category extends OptionalTimestamp {
     // (undocumented)
     description: string | null;
@@ -803,7 +794,7 @@ export interface Category extends OptionalTimestamp {
     sort_order: number;
 }
 
-// @public (undocumented)
+// @public @deprecated (undocumented)
 export interface CategoryQueryParams extends BaseQueryParams {
     // (undocumented)
     is_active?: boolean;
@@ -1646,7 +1637,7 @@ export interface CurrentIdentity {
     phone: string | null;
 }
 
-// @public (undocumented)
+// @public @deprecated
 export interface Customer {
     // (undocumented)
     avatar_url?: string | null;
@@ -1717,7 +1708,7 @@ export class CustomersApi {
     constructor(http: IHttpClient);
     getMetafields(storeRef: string): Promise<StorefrontMetafields>;
     updateMetafields(storeRef: string, values: MetafieldWrite[]): Promise<StorefrontMetafields>;
-    upsertForAuth(storeRef: string, payload: UpsertCustomerForAuthPayload): Promise<ApiResponse<Customer>>;
+    upsertForAuth(storeRef: string, payload: UpsertCustomerForAuthPayload): Promise<ApiResponse<ShopperCustomer>>;
 }
 
 // @public (undocumented)
@@ -1775,7 +1766,6 @@ export interface EcomwebProxiedSdkOptions {
 // @public
 export interface EcomwebSdk {
     blog: BlogApi;
-    categories: CategoriesApi;
     collections: CollectionsApi;
     contentPages: ContentPagesApi;
     menus: MenusApi;
@@ -5001,6 +4991,22 @@ export interface ShippingZone {
     wards: string[];
 }
 
+// @public
+export interface ShopperCustomer {
+    // (undocumented)
+    avatar_url?: string | null;
+    created_at: string;
+    // (undocumented)
+    email: string;
+    // (undocumented)
+    id: number;
+    // (undocumented)
+    name: string;
+    // (undocumented)
+    phone?: string | null;
+    updated_at: string;
+}
+
 // @public (undocumented)
 export type SingleEntityApiFunction<T, Q = any> = (query: Q) => Promise<T | null>;
 
@@ -5155,7 +5161,6 @@ export class StoresApi {
         includeSettings?: boolean;
         includeEmbeddedScripts?: boolean;
     }, requestOptions?: RequestOptions): Promise<StoreConfigurationInfo | null>;
-    getBySubdomain(subdomain: string): Promise<Store | null>;
 }
 
 // @public

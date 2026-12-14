@@ -50,9 +50,8 @@ export const GENERIC_ERROR_COPY = "Đã xảy ra lỗi. Vui lòng thử lại.";
  *   - `ORDER_CANCEL_BLOCKED_BY_SHIPMENT`: `ORDER_SHIPMENT_ERROR_CODES` in
  *     `@ecomweb/sdk`, returned when a customer cancels an order whose carrier
  *     shipment is already in progress.
- *   - `STORE_COMING_SOON`: `src/modules/tenant/domain/services/store-access.ts`,
- *     the 403 for a store its merchant has not opened yet (details
- *     `{ name }`), applied by `StorefrontApiKeyGuard`. A preview token opens
+ *   - `STORE_COMING_SOON`: the 403 for a store its merchant has not opened
+ *     yet (details `{ name }`), returned on any storefront route. A preview token opens
  *     only GET and HEAD, so in a preview every write gets it: customer
  *     sign-in and sign-up, reviews, blog comments.
  *   - `BLOG_COMMENTS_DISABLED`: the 403 for a blog comment on a store whose
@@ -103,10 +102,9 @@ const ERROR_COPY: Record<string, string> = {
 };
 
 /**
- * Nest's built-in `UnauthorizedException` / `ForbiddenException` (thrown by
- * `TenantUserAuthGuard`, `StorefrontApiKeyGuard` and the `@CurrentCustomer`
- * decorator) carry no `code` at all — only a status and English prose. Status
- * is the only stable signal there.
+ * Some 401 and 403 answers (a missing or wrong storefront key, a missing or
+ * expired customer token) carry no `code` at all, only a status and English
+ * prose. Status is the only stable signal there.
  */
 const STATUS_COPY: Record<number, string> = {
   0: "Không thể kết nối máy chủ. Vui lòng kiểm tra kết nối mạng.",

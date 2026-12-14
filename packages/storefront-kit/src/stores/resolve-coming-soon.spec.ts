@@ -68,6 +68,14 @@ describe("resolveComingSoonStore", () => {
 
       await expect(resolveComingSoonStore()).resolves.toBeNull();
     });
+
+    it("looks up an empty host when the request has no host header", async () => {
+      headers.mockResolvedValue(new Headers());
+      getStoreByHost.mockResolvedValue(lookup({}));
+
+      await expect(resolveComingSoonStore()).resolves.toBeNull();
+      expect(getStoreByHost).toHaveBeenCalledWith("");
+    });
   });
 
   describe("single mode", () => {

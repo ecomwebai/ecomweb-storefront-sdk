@@ -1,13 +1,15 @@
 import type { OrderActorType } from "./order-timeline";
 
+// Maintainers (not published): the API pins this vocabulary with
+// inventory-vocabulary.contract.spec.ts, since it cannot import the SDK.
+
 /**
- * Inventory: stock states per variant and location, served to admin clients
- * under `stores/:storeRef/inventory` (contract:
- * ecomweb-project/archive/2026-09-15-inventory-purchase-orders/2026-09-15-inventory-contracts.md in the api repo).
+ * Inventory: stock states per variant and location. Inventory is managed on
+ * the merchant side (the dashboard and the Store API); the Storefront API does
+ * not serve it.
  *
- * This SDK owns the vocabulary; the API pins it with
- * inventory-vocabulary.contract.spec.ts because the API cannot import the SDK.
- * Types only: the dashboard calls the admin routes through its own client.
+ * This SDK owns the vocabulary and the API is tested against it. Types only:
+ * no SDK method returns them.
  *
  * This module's vocabulary (`InventoryState`, `INVENTORY_STATES`, and the
  * related state lists below) is the set of ledger buckets a unit of stock can

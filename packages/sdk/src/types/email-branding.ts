@@ -1,16 +1,16 @@
 import { z } from "zod";
 import { urlSchema } from "./common";
 
+// Maintainers (not published): the API owns these values
+// (src/modules/templates/domain/email-palette.ts) and pins this file with a
+// tripwire test; it cannot import this package. Change both in the same PR, or
+// the dashboard shows a default swatch the emails do not render.
+
 /**
  * Email branding vocabulary, mirrored from the API.
  *
- * The API owns these values (src/modules/templates/domain/email-palette.ts)
- * and pins this file with a tripwire test. It cannot import this package —
- * the SDK is a client OF that API, and depending on it would invert the
- * relationship. So the two are kept in step by hand.
- *
- * If you change anything here, change it there in the same PR, or the
- * dashboard will show merchants a default swatch the emails do not render.
+ * The API owns these values and is tested against this copy, so the two
+ * stay in step.
  */
 export const EMAIL_PALETTE_DEFAULTS = {
   accent: "#f4644f",

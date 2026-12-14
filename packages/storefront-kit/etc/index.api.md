@@ -181,8 +181,6 @@ export function describeShippingOption(option: ShippingOption): ShippingOptionDi
 export interface EcomwebSdk {
     // Warning: (ae-forgotten-export) The symbol "BlogApi" needs to be exported by the entry point index.d.ts
     blog: BlogApi;
-    // Warning: (ae-forgotten-export) The symbol "CategoriesApi" needs to be exported by the entry point index.d.ts
-    categories: CategoriesApi;
     // Warning: (ae-forgotten-export) The symbol "CollectionsApi" needs to be exported by the entry point index.d.ts
     collections: CollectionsApi;
     // Warning: (ae-forgotten-export) The symbol "ContentPagesApi" needs to be exported by the entry point index.d.ts

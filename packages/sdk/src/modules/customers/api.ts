@@ -1,7 +1,7 @@
 import type { IHttpClient, ApiResponse } from "../../core/types";
 import { unwrap } from "../../core/response";
 import type { MetafieldWrite, StorefrontMetafields } from "../../types/metafields";
-import type { Customer, UpsertCustomerForAuthPayload } from "./types";
+import type { ShopperCustomer, UpsertCustomerForAuthPayload } from "./types";
 
 /**
  * The signed-in customer's profile record, reached through `sdk.customers`.
@@ -10,17 +10,20 @@ export class CustomersApi {
   constructor(private http: IHttpClient) {}
 
   /**
-   * Creates the customer record for a newly signed-in user, or updates it when it exists.
+   * Creates the signed-in shopper's customer record in the store, or returns
+   * the one that already exists. The record uses the email of the signed-in
+   * identity; an email in `payload` is ignored. Anonymous sessions and
+   * identities without an email get a 403.
    *
    * @param storeRef - the store's ref or handle
-   * @param payload - the identity fields to store
-   * @returns The customer, as the raw {@link ApiResponse}; it does not throw, so check `success`
+   * @param payload - the shopper's name and contact fields
+   * @returns The shopper's record, as the raw {@link ApiResponse}; it does not throw, so check `success`
    */
   async upsertForAuth(
     storeRef: string,
     payload: UpsertCustomerForAuthPayload
-  ): Promise<ApiResponse<Customer>> {
-    return this.http.post<Customer>(
+  ): Promise<ApiResponse<ShopperCustomer>> {
+    return this.http.post<ShopperCustomer>(
       `/storefront/stores/${storeRef}/customers/auth/upsert`,
       payload
     );

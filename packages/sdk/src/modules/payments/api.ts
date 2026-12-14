@@ -18,10 +18,8 @@ export class PaymentsApi {
 
   /**
    * Start a gateway charge attempt for an order. Keyed by `order_code`,
-   * never `order_id` — the API route was deliberately re-keyed away from a
-   * sequential id, since StorefrontApiKeyGuard authenticates the store
-   * rather than the shopper and a raw id would let anyone enumerate a
-   * store's orders.
+   * never `order_id`: the storefront key identifies the store, not the
+   * shopper, so a sequential id would let anyone enumerate a store's orders.
    */
   async initiate(
     storeRef: string,

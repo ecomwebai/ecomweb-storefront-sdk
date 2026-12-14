@@ -20,9 +20,9 @@ export class OrdersApi {
   ) {}
 
   /**
-   * Look up a guest order. The API answers with the bare order when it
-   * matches and `{ message }` (HTTP 200) when it does not; a 404 is treated
-   * the same way. Returns null for "not found".
+   * Look up a guest order by its code or number and the email or phone it
+   * was placed with. Returns the order, or `null` when nothing matches (the
+   * API answers 404; an older API's 200 `{ message }` is read the same way).
    */
   async lookupGuest(
     storeRef: string,

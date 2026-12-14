@@ -63,7 +63,6 @@ export type {
 // Modules — API classes
 export { ProductsApi } from "./modules/products/api";
 export { CollectionsApi } from "./modules/collections/api";
-export { CategoriesApi } from "./modules/categories/api";
 export { CartApi } from "./modules/cart/api";
 export { OrdersApi } from "./modules/orders/api";
 export { BlogApi, BlogServerApi } from "./modules/blog/api";
@@ -237,6 +236,7 @@ export type {
 
 export type {
   Customer,
+  ShopperCustomer,
   UpsertCustomerForAuthPayload,
 } from "./modules/customers/types";
 

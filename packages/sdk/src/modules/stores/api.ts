@@ -1,6 +1,6 @@
 import type { IHttpClient, RequestOptions } from "../../core/types";
 import { unwrapOrNull } from "../../core/response";
-import type { Store, StoreByDomainInfo, StoreConfigurationInfo } from "./types";
+import type { StoreByDomainInfo, StoreConfigurationInfo } from "./types";
 
 /**
  * Looking up a store and its public configuration, reached through `sdk.stores`.
@@ -36,19 +36,6 @@ export class StoresApi {
     const res = requestOptions
       ? await this.http.get<StoreConfigurationInfo>(url, requestOptions)
       : await this.http.get<StoreConfigurationInfo>(url);
-    return unwrapOrNull(res);
-  }
-
-  /**
-   * Gets a store by its subdomain.
-   *
-   * @param subdomain - the store's subdomain
-   * @returns The store, or `null` when it is not found; throws {@link ApiClientError} on any other API error
-   */
-  async getBySubdomain(subdomain: string): Promise<Store | null> {
-    const res = await this.http.get<Store>(
-      `/storefront/stores/exists/subdomain/${subdomain}`
-    );
     return unwrapOrNull(res);
   }
 

@@ -216,11 +216,10 @@ describe("getStoreByHost", () => {
 
     await getStoreByHost("shop.example.com");
 
+    // Exact options: no headers at all, so no x-store-preview either.
     expect(getByDomain).toHaveBeenCalledWith("shop.example.com", {
       skipStorePreview: true,
     });
-    const options = getByDomain.mock.calls[0]![1];
-    expect(options.headers?.["x-store-preview"]).toBeUndefined();
   });
 
   it("treats an empty previewToken as a plain lookup", async () => {

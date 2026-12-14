@@ -3,7 +3,6 @@ import { withClientHeader } from "./core/client-info";
 import { withStorefrontKey } from "./core/storefront-key";
 import { ProductsApi } from "./modules/products/api";
 import { CollectionsApi } from "./modules/collections/api";
-import { CategoriesApi } from "./modules/categories/api";
 import { CartApi } from "./modules/cart/api";
 import { OrdersApi } from "./modules/orders/api";
 import { BlogApi, BlogServerApi } from "./modules/blog/api";
@@ -64,8 +63,6 @@ export interface EcomwebSdk {
   products: ProductsApi;
   /** Collections. */
   collections: CollectionsApi;
-  /** Categories. */
-  categories: CategoriesApi;
   /** Published blog posts, categories, tags and comments. */
   blog: BlogApi;
   /** Stores. */
@@ -129,7 +126,6 @@ function buildAllModules({
   return {
     products: new ProductsApi(publicHttp),
     collections: new CollectionsApi(publicHttp),
-    categories: new CategoriesApi(publicHttp),
     blog: new BlogServerApi(publicHttp, shopperHttp),
     stores: new StoresApi(publicHttp),
     themes: new ThemesApi(publicHttp),
@@ -152,7 +148,7 @@ function buildAllModules({
 
 /**
  * Creates the public SDK. It reads the catalog and content only (products,
- * collections, categories, blog, stores, themes, search and so on) and is safe
+ * collections, blog, stores, themes, search and so on) and is safe
  * to use in a browser with a publishable key. For carts, orders, payments,
  * customers and the private methods of other modules, use
  * {@link createEcomwebServerSdk} on a server or {@link createEcomwebProxiedSdk}
@@ -174,7 +170,6 @@ export function createEcomwebSdk(options: EcomwebSdkOptions): EcomwebSdk {
   return {
     products: all.products,
     collections: all.collections,
-    categories: all.categories,
     blog: new BlogApi(publicHttp, shopperHttp),
     stores: all.stores,
     themes: all.themes,

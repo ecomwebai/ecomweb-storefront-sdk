@@ -1,13 +1,13 @@
+// Maintainers (not published; TSDoc below is): ecomweb-api
+// (src/modules/metafields/domain/metafield-engine.ts) and ecomweb-dashboard
+// (lib/metafields/engine.ts) keep VERBATIM copies of everything below the
+// @engine-body marker. To change the engine: edit it here, update
+// ENGINE_BODY_SHA256 in metafield-engine.body-hash.spec.ts, then re-copy the
+// body into both repos with the new hash in their headers.
 /**
- * Metafields and metaobjects: the type engine (spec 2026-10-05
- * metafields-metaobjects §5). Plain TypeScript with no imports and no I/O, so
- * it runs unchanged in the API, the dashboard and storefronts.
- *
- * ecomweb-api (src/modules/metafields/domain/metafield-engine.ts) and
- * ecomweb-dashboard (lib/metafields/engine.ts) keep VERBATIM copies of
- * everything below the marker line. To change the engine: edit it here, update
- * ENGINE_BODY_SHA256 in metafield-engine.body-hash.spec.ts, then re-copy the
- * body into both repos with the new hash in their headers.
+ * Metafields and metaobjects: the type engine. Plain TypeScript with no
+ * imports and no I/O, so it runs unchanged in the API, the dashboard and
+ * storefronts, and validates values exactly as the API does.
  */
 // The body below is a verbatim, hash-checked copy, so lint exceptions live here:
 // UNSAFE_URL_CHARS matches control characters on purpose, to reject them in URLs.

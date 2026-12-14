@@ -1,5 +1,20 @@
 # @ecomweb/storefront-kit
 
+## 0.17.0
+
+### Minor Changes
+
+- 3c0dbfb: Make the SDK match the Storefront API.
+  - **Breaking:** removed `sdk.categories` (`CategoriesApi`) and `sdk.stores.getBySubdomain()`. The Storefront API has no routes for them, so every call failed. Use `collections` (and `collection_slug` in `search.searchCatalog`) to group products. `CategoryQueryParams` is deprecated.
+  - `customers.upsertForAuth()` now returns `ShopperCustomer`, the fields the API actually sends (id, email, name, phone, avatar_url, created_at, updated_at). The old `Customer` type is deprecated.
+  - TSDoc no longer names API internals (guard classes, merchant-side routes, source file paths).
+  - `menus.getByRef(storeRef, ref, false)` now sends `include_items=false`, so the API leaves the items out as asked.
+
+### Patch Changes
+
+- Updated dependencies [3c0dbfb]
+  - @ecomweb/sdk@0.17.0
+
 ## 0.16.0
 
 ### Minor Changes

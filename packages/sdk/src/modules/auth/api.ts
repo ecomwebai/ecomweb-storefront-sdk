@@ -25,8 +25,8 @@ import type {
  * (`me`, `logout`, ...) require an access token and assert that the token's
  * store_id matches the route's store; the rest are unauthenticated and throttled.
  *
- * This class does not supply `x-storefront-api-key` — StorefrontApiKeyGuard
- * requires it on every route, and the injected IHttpClient owns that header.
+ * This class does not supply `x-storefront-api-key`. Every route requires
+ * it, and the injected IHttpClient owns that header.
  */
 export class AuthApi {
   constructor(

@@ -1,3 +1,7 @@
+// Maintainers (not published): if you change this, change the API's RULE_MATRIX
+// (src/modules/search/application/utils/collection-rule-set.utils.ts) to match.
+// The API pins this vocabulary in collection-rule-vocabulary.contract.spec.ts,
+// which fails until a RULE_MATRIX change is mirrored here.
 /**
  * Smart collection rule vocabulary — the shared contract between the API and
  * every client that renders or builds collection rules.
@@ -11,12 +15,7 @@
  * server implementation detail (a price rule inverts across two index fields,
  * for instance) and must not leak into a client.
  *
- * If you change this, change the API's RULE_MATRIX in
- * src/modules/search/application/utils/collection-rule-set.utils.ts to match.
- * The API cannot import this package (it is a client OF that API, so the
- * dependency would be inverted), so it pins this vocabulary in
- * collection-rule-vocabulary.contract.spec.ts instead: changing RULE_MATRIX
- * fails that test until the change is mirrored here.
+ * The API is tested against this vocabulary, so the two stay in step.
  */
 
 export type RuleField =
