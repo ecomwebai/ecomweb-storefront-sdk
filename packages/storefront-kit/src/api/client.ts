@@ -25,6 +25,7 @@ import {
 import { publicConfig } from "../config";
 import { storeApiPath } from "../store-scope";
 import { findPrivateStorefrontRoute } from "./proxy-routes";
+import { serverApiHeaders } from "./server-headers";
 
 const DEFAULT_TIMEOUT = 10000; // 10 seconds
 
@@ -58,6 +59,18 @@ interface ApiClientOptions {
 
 const PRIVATE_ROUTE_MESSAGE =
   "This route needs the storefront's secret key: call it with createStoreSdk(storeRef) in the browser or getServerSdk() on the server";
+
+/**
+ * Whether a request goes to the configured API. The secret key goes nowhere
+ * else: `ApiClient` is exported, so its base URL can be any host.
+ */
+function targetsOwnApi(config: AxiosRequestConfig): boolean {
+  const base = (url: string | undefined) => url?.replace(/\/+$/, "");
+  return (
+    base(config.baseURL) === base(publicConfig().apiUrl) &&
+    !/^([a-z][a-z\d+.-]*:)?\/\//i.test(config.url ?? "")
+  );
+}
 
 // Route patterns already reported, so a retry loop logs once.
 const reportedPrivateRoutes = new Set<string>();
@@ -102,6 +115,19 @@ class ApiClient implements AuthenticatedApiClient {
           !config.headers["x-storefront-api-key"]
         ) {
           config.headers["x-storefront-api-key"] = platformApiKey;
+        }
+
+        // On the server, sign with the secret key and forward the shopper's
+        // IP (see serverApiHeaders). An explicit key from the caller wins.
+        if (
+          this.withApiKey &&
+          config.headers["x-storefront-api-key"] === platformApiKey &&
+          targetsOwnApi(config)
+        ) {
+          const serverHeaders = await serverApiHeaders();
+          for (const [name, value] of Object.entries(serverHeaders ?? {})) {
+            config.headers.set(name, value);
+          }
         }
 
         // Opens a coming soon store for a previewer (read-only on the API's

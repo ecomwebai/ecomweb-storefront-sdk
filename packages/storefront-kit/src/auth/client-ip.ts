@@ -1,5 +1,8 @@
 import "server-only";
 import { serverConfig } from "../config/server";
+import { FORWARDER_SECRET_HEADER, shopperIpFrom, validIp } from "./shopper-ip";
+
+export { FORWARDER_SECRET_HEADER, isIpAddress } from "./shopper-ip";
 
 /**
  * The shopper's IP, for forwarding to the backend, and the secret that makes
@@ -34,34 +37,6 @@ import { serverConfig } from "../config/server";
  * backend rate-limits on.
  */
 
-/** Must match `FORWARDER_SECRET_HEADER` in the api repo's client-ip.ts. */
-export const FORWARDER_SECRET_HEADER = "x-ecomweb-forwarder-secret";
-
-const IPV4 =
-  /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
-
-/**
- * A syntactic IPv4/IPv6 check that works in every runtime this module is
- * bundled for (Node route handlers and the middleware), hence no `node:net`.
- * IPv6 syntax is delegated to the WHATWG URL parser, which rejects anything
- * that is not a valid IPv6 literal inside brackets.
- */
-export function isIpAddress(value: string): boolean {
-  if (IPV4.test(value)) return true;
-  if (!value.includes(":") || !/^[0-9a-fA-F:.]+$/.test(value)) return false;
-  try {
-    new URL(`http://[${value}]/`);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function validIp(value: string | null | undefined): string | undefined {
-  const trimmed = value?.trim();
-  return trimmed && isIpAddress(trimmed) ? trimmed : undefined;
-}
-
 /**
  * @param headers the incoming request's headers
  * @returns with `CLIENT_IP_HEADER=cf-connecting-ip`, that header if it is a
@@ -72,13 +47,7 @@ function validIp(value: string | null | undefined): string | undefined {
 export function clientIpFrom(headers: {
   get(name: string): string | null;
 }): string | undefined {
-  if (serverConfig().clientIpHeader === "cf-connecting-ip") {
-    return validIp(headers.get("cf-connecting-ip"));
-  }
-  return (
-    validIp(headers.get("x-forwarded-for")?.split(",")[0]) ??
-    validIp(headers.get("x-real-ip"))
-  );
+  return shopperIpFrom(headers, serverConfig().clientIpHeader);
 }
 
 /** The server-only secret, or `undefined` when unset/blank. */

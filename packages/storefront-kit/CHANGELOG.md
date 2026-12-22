@@ -1,5 +1,15 @@
 # @ecomweb/storefront-kit
 
+## 0.19.0
+
+### Minor Changes
+
+- c275425: Server-side reads through `sdk` and `publicApiClient` (menus, products, collections, pages, blog, redirects) now send the storefront secret key and the shopper's IP address. They used to send the publishable key, which the API limits to 100 requests a minute per IP address. A server has one address for all its shoppers, so a busy store ran out and its pages failed with `STOREFRONT_RATE_LIMITED`. Nothing changes in the browser: it still sends only the publishable key. No code change is needed; rebuild and deploy the site to get this. `ECOMWEB_SECRET_KEY` must be set at run time, as since 0.15.0.
+
+### Patch Changes
+
+- @ecomweb/sdk@0.19.0
+
 ## 0.18.0
 
 ### Minor Changes
