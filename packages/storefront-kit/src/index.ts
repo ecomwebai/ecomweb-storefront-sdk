@@ -159,11 +159,15 @@ export {
   COMING_SOON_STORE_DESCRIPTION,
   comingSoonStoreMetadata,
   SUSPENDED_STORE_METADATA,
+  PAUSED_STORE_METADATA,
   withSuspendedStoreMetadataFallback,
 } from "./stores/metadata";
 export { refFromPathname } from "./stores/store-path";
 export { STORE_PREVIEW_READ_ONLY_MESSAGE } from "./stores/store-preview-guard";
-export { isStoreSuspendedError } from "./stores/store-suspension";
+export {
+  isStorePausedError,
+  isStoreSuspendedError,
+} from "./stores/store-suspension";
 export {
   comingSoonStoreNameOf,
   isStoreComingSoonError,

@@ -7,7 +7,7 @@ Source of the two npm packages behind ecomweb storefronts:
 | [`@ecomweb/sdk`](packages/sdk) | typed client for the ecomweb storefront API |
 | [`@ecomweb/storefront-kit`](packages/storefront-kit) | auth and session, API proxy, cart, checkout and config for Next.js storefronts |
 
-This version: **0.17.0** (`npm i @ecomweb/sdk@0.17.0 @ecomweb/storefront-kit@0.17.0`).
+This version: **0.18.0** (`npm i @ecomweb/sdk@0.18.0 @ecomweb/storefront-kit@0.18.0`).
 
 ## Read-only mirror
 

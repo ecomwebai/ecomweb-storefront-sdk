@@ -1,5 +1,5 @@
 import { sdk } from "../sdk";
-import { isStoreSuspendedError } from "./store-suspension";
+import { isStorePausedError, isStoreSuspendedError } from "./store-suspension";
 import {
   comingSoonStoreNameOf,
   isStoreComingSoonError,
@@ -70,6 +70,8 @@ export async function getStoreByHost(
   // handle this without a storeRef (see proxy.ts, which rewrites to a
   // platform-level suspended page rather than `/store/<ref>`).
   suspended: boolean;
+  // True when that suspension is only the free plan's inactivity pause.
+  paused: boolean;
   // The live theme's URL when it is external (`storefront_url`), else null.
   // Null too when the API predates external themes.
   externalUrl: string | null;
@@ -97,6 +99,7 @@ export async function getStoreByHost(
       domain: null,
       isSubDomain: false,
       suspended: false,
+      paused: false,
       externalUrl: null,
       previewSlug: null,
       comingSoon: false,
@@ -115,6 +118,7 @@ export async function getStoreByHost(
   let storeRef: string | null = null;
   let domain: string | null = null;
   let suspended = false;
+  let paused = false;
   let externalUrl: string | null = null;
   let previewSlug: string | null = null;
   let comingSoon = false;
@@ -157,6 +161,7 @@ export async function getStoreByHost(
   } catch (error) {
     if (isStoreSuspendedError(error)) {
       suspended = true;
+      paused = isStorePausedError(error);
     } else if (isStoreComingSoonError(error)) {
       comingSoon = true;
       comingSoonName = comingSoonStoreNameOf(error);
@@ -171,6 +176,7 @@ export async function getStoreByHost(
     domain,
     isSubDomain,
     suspended,
+    paused,
     externalUrl,
     previewSlug,
     comingSoon,

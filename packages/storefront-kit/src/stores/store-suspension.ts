@@ -17,6 +17,22 @@ export function isStoreSuspendedError(error: unknown): boolean {
 }
 
 /**
+ * True when a suspended store (`isStoreSuspendedError`) was only paused: it is
+ * on the free plan and its owner has been away for 30 days, so the API adds
+ * `details.reason = "inactive"`. The owner reopens it from the dashboard, while
+ * any other suspension goes through support.
+ */
+export function isStorePausedError(error: unknown): boolean {
+  if (!isStoreSuspendedError(error)) return false;
+  const details = (error as ApiClientError).details;
+  return (
+    typeof details === "object" &&
+    details !== null &&
+    (details as { reason?: unknown }).reason === "inactive"
+  );
+}
+
+/**
  * Where the axios interceptor (lib/api/client.ts) sends the browser when a
  * client-side call discovers mid-session that the store was suspended.
  */

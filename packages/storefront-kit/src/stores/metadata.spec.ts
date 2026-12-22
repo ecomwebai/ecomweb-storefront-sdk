@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ApiClientError } from "@ecomweb/sdk";
 import {
   comingSoonStoreMetadata,
+  PAUSED_STORE_METADATA,
   SUSPENDED_STORE_METADATA,
   withSuspendedStoreMetadataFallback,
 } from "./metadata";
@@ -26,6 +27,18 @@ describe("withSuspendedStoreMetadataFallback", () => {
     const result = await withSuspendedStoreMetadataFallback(fn);
 
     expect(result).toEqual(SUSPENDED_STORE_METADATA);
+  });
+
+  it("substitutes paused metadata when the store is paused for inactivity", async () => {
+    const fn = vi.fn().mockRejectedValue(
+      new ApiClientError("suspended", 403, "STORE_SUSPENDED", {
+        reason: "inactive",
+      })
+    );
+
+    expect(await withSuspendedStoreMetadataFallback(fn)).toEqual(
+      PAUSED_STORE_METADATA
+    );
   });
 
   it("substitutes coming soon metadata when the store is coming soon", async () => {

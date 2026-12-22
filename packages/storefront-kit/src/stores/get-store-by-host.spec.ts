@@ -26,6 +26,7 @@ describe("getStoreByHost", () => {
       domain: null,
       isSubDomain: false,
       suspended: false,
+      paused: false,
       externalUrl: null,
       previewSlug: null,
       comingSoon: false,
@@ -48,6 +49,7 @@ describe("getStoreByHost", () => {
       domain: null,
       isSubDomain: true,
       suspended: false,
+      paused: false,
       externalUrl: null,
       previewSlug: null,
       comingSoon: false,
@@ -70,6 +72,7 @@ describe("getStoreByHost", () => {
       domain: "shop.example.com",
       isSubDomain: false,
       suspended: false,
+      paused: false,
       externalUrl: null,
       previewSlug: null,
       comingSoon: false,
@@ -111,11 +114,25 @@ describe("getStoreByHost", () => {
       domain: null,
       isSubDomain: false,
       suspended: true,
+      paused: false,
       externalUrl: null,
       previewSlug: null,
       comingSoon: false,
       comingSoonName: null,
       storePreviewToken: null,
+    });
+  });
+
+  it("flags paused:true for a store paused for inactivity", async () => {
+    getByDomain.mockRejectedValue(
+      new ApiClientError("suspended", 403, "STORE_SUSPENDED", {
+        reason: "inactive",
+      })
+    );
+
+    expect(await getStoreByHost("shop.example.com")).toMatchObject({
+      suspended: true,
+      paused: true,
     });
   });
 
@@ -129,6 +146,7 @@ describe("getStoreByHost", () => {
       domain: null,
       isSubDomain: false,
       suspended: false,
+      paused: false,
       externalUrl: null,
       previewSlug: null,
       comingSoon: false,
@@ -176,6 +194,7 @@ describe("getStoreByHost", () => {
       domain: null,
       isSubDomain: false,
       suspended: false,
+      paused: false,
       externalUrl: null,
       previewSlug: null,
       comingSoon: true,

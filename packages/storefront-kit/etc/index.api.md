@@ -317,6 +317,9 @@ export function isHandedToCarrier(order: Order): boolean;
 export function isStoreComingSoonError(error: unknown): boolean;
 
 // @public
+export function isStorePausedError(error: unknown): boolean;
+
+// @public
 export function isStoreSuspendedError(error: unknown): boolean;
 
 // @public (undocumented)
@@ -429,6 +432,9 @@ export interface OrderSuccessInfo {
     // (undocumented)
     phone?: string;
 }
+
+// @public
+export const PAUSED_STORE_METADATA: Metadata;
 
 // @public
 export type PaymentConfirmationState = "confirming" | "paid" | "placed" | "awaiting-transfer" | "still-confirming" | "failed";

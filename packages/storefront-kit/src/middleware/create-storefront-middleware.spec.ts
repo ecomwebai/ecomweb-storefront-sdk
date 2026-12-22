@@ -70,6 +70,30 @@ describe("proxy — suspended-store host resolution", () => {
     expect(rewriteTarget).not.toContain("/404");
   });
 
+  it.each([
+    [true, "inactive"],
+    [false, null],
+  ])("paused %s sends reason %s to the page", async (paused, reason) => {
+    getStoreByHost.mockResolvedValue({
+      storeRef: null,
+      domain: null,
+      isSubDomain: false,
+      suspended: true,
+      paused,
+    });
+
+    // The visitor's own query must not decide which page they get.
+    const response = await proxy(
+      new NextRequest("https://shop.example.com/?reason=other", {
+        headers: { host: "shop.example.com" },
+      })
+    );
+
+    const target = new URL(response.headers.get("x-middleware-rewrite")!);
+    expect(target.pathname).toBe("/store-suspended");
+    expect(target.searchParams.get("reason")).toBe(reason);
+  });
+
   it("still rewrites to /404 for a host that resolves to nothing (not suspended)", async () => {
     getStoreByHost.mockResolvedValue({
       storeRef: null,
@@ -1256,7 +1280,9 @@ describe("proxy — the served-store stamp", () => {
   it("runs on the per-store proxy and auth routes, not on root /api", () => {
     const matches = (path: string) =>
       new RegExp(`^${config.matcher[0]}$`).test(path);
-    expect(matches("/store/abc/api/backend/storefront/stores/abc/cart")).toBe(true);
+    expect(matches("/store/abc/api/backend/storefront/stores/abc/cart")).toBe(
+      true
+    );
     expect(matches("/store/abc/api/auth/login")).toBe(true);
     expect(matches("/api/auth/login")).toBe(false);
     expect(matches("/api/backend/storefront/stores/abc/cart")).toBe(false);
@@ -1271,9 +1297,9 @@ describe("proxy — the served-store stamp", () => {
     const res = await proxy(req);
     expect(stamp(res)).toBe("abc");
     // Already under /store/abc: rewritten in place, not double-prefixed.
-    expect(new URL(res.headers.get("x-middleware-rewrite") ?? "").pathname).toBe(
-      "/store/abc/api/backend/storefront/stores/abc/cart"
-    );
+    expect(
+      new URL(res.headers.get("x-middleware-rewrite") ?? "").pathname
+    ).toBe("/store/abc/api/backend/storefront/stores/abc/cart");
   });
 
   it("stamps the host's store and drops a client copy", async () => {
@@ -1305,9 +1331,12 @@ describe("proxy — the served-store stamp", () => {
   });
 
   it("stamps the path's store on localhost, over a client copy", async () => {
-    const req = new NextRequest("http://localhost:3002/store/abc/api/backend/x", {
-      headers: { host: "localhost:3002", "x-ecomweb-served-store": "evil" },
-    });
+    const req = new NextRequest(
+      "http://localhost:3002/store/abc/api/backend/x",
+      {
+        headers: { host: "localhost:3002", "x-ecomweb-served-store": "evil" },
+      }
+    );
     expect(stamp(await proxy(req))).toBe("abc");
     expect(getStoreByHost).not.toHaveBeenCalled();
   });
@@ -1341,9 +1370,12 @@ describe("proxy — the served-store stamp", () => {
   it("never stamps the path's store on localhost in production", async () => {
     vi.stubEnv("NODE_ENV", "production");
     getStoreByHost.mockRejectedValue(new Error("no host mapping"));
-    const req = new NextRequest("http://localhost:3002/store/abc/api/backend/x", {
-      headers: { host: "localhost:3002", "x-ecomweb-served-store": "abc" },
-    });
+    const req = new NextRequest(
+      "http://localhost:3002/store/abc/api/backend/x",
+      {
+        headers: { host: "localhost:3002", "x-ecomweb-served-store": "abc" },
+      }
+    );
     const res = await proxy(req);
     vi.unstubAllEnvs();
     vi.stubEnv("NEXT_PUBLIC_ECOMWEB_MODE", "multi");

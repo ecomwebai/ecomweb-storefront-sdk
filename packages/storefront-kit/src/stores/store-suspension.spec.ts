@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ApiClientError } from "@ecomweb/sdk";
 import {
+  isStorePausedError,
   isStoreSuspendedError,
   isStoreSuspendedResponseBody,
 } from "./store-suspension";
@@ -36,6 +37,24 @@ describe("isStoreSuspendedError", () => {
   it("does not treat null or undefined as a suspension", () => {
     expect(isStoreSuspendedError(null)).toBe(false);
     expect(isStoreSuspendedError(undefined)).toBe(false);
+  });
+});
+
+describe("isStorePausedError", () => {
+  const error = (code: string, details?: Record<string, unknown>) =>
+    new ApiClientError("x", 403, code, details);
+
+  it("recognizes only a suspension whose reason is inactive", () => {
+    expect(
+      isStorePausedError(error("STORE_SUSPENDED", { reason: "inactive" }))
+    ).toBe(true);
+    expect(isStorePausedError(error("STORE_SUSPENDED"))).toBe(false);
+    expect(
+      isStorePausedError(error("STORE_SUSPENDED", { reason: "other" }))
+    ).toBe(false);
+    expect(
+      isStorePausedError(error("STORE_COMING_SOON", { reason: "inactive" }))
+    ).toBe(false);
   });
 });
 

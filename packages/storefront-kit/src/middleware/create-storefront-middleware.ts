@@ -309,6 +309,7 @@ async function multiTenant(req: NextRequest): Promise<NextResponse> {
   let hostResolved = false;
 
   let hostStoreSuspended = false;
+  let hostStorePaused = false;
   let hostStoreComingSoon = false;
   // A theme's preview host (theme preview hosts): the theme's slug.
   let previewSlug: string | null = null;
@@ -329,6 +330,7 @@ async function multiTenant(req: NextRequest): Promise<NextResponse> {
       hostResolved = true;
       hostStoreRef = storeRef || null;
       hostStoreSuspended = suspended;
+      hostStorePaused = lookup.paused;
       hostStoreComingSoon = !storeRef && !!lookup.comingSoon;
       previewSlug = storeRef ? lookup.previewSlug : null;
       storePreviewToken = previewSlug ? lookup.storePreviewToken || null : null;
@@ -492,6 +494,10 @@ async function multiTenant(req: NextRequest): Promise<NextResponse> {
     // instead of the not-found path below.
     const url = req.nextUrl.clone();
     url.pathname = "/store-suspended";
+    // The page words an inactivity pause differently. Set or cleared here, so
+    // the visitor's own query never decides it.
+    if (hostStorePaused) url.searchParams.set("reason", "inactive");
+    else url.searchParams.delete("reason");
     response = NextResponse.rewrite(url, init);
   } else if (hostStoreComingSoon) {
     // The merchant has not opened the store, and the request carried no

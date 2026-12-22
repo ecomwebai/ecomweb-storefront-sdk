@@ -1,5 +1,15 @@
 # @ecomweb/storefront-kit
 
+## 0.18.0
+
+### Minor Changes
+
+- bee2b54: Free stores that nobody uses for 30 days are now paused. The API answers `STORE_SUSPENDED` with `details.reason = "inactive"` for them. `isStorePausedError` tells that apart from other suspensions, `PAUSED_STORE_METADATA` is its page metadata, `getStoreByHost` returns `paused`, and the middleware adds `?reason=inactive` when it rewrites to `/store-suspended`. An app that ignores all of this keeps showing its suspended page.
+
+### Patch Changes
+
+- @ecomweb/sdk@0.18.0
+
 ## 0.17.0
 
 ### Minor Changes

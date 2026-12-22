@@ -3,7 +3,7 @@ import {
   comingSoonStoreNameOf,
   isStoreComingSoonError,
 } from "./store-coming-soon";
-import { isStoreSuspendedError } from "./store-suspension";
+import { isStorePausedError, isStoreSuspendedError } from "./store-suspension";
 
 /** Shared copy: the coming soon metadata description and the coming soon page. */
 export const COMING_SOON_STORE_DESCRIPTION =
@@ -18,6 +18,13 @@ export const SUSPENDED_STORE_METADATA: Metadata = {
   title: "Store suspended",
   description:
     "This store is temporarily unavailable. If you are the store owner, contact support.",
+  robots: "noindex, nofollow",
+};
+
+/** The metadata for a store paused for inactivity (`isStorePausedError`). */
+export const PAUSED_STORE_METADATA: Metadata = {
+  title: "Cửa hàng đang tạm dừng",
+  description: "Cửa hàng này hiện không hoạt động.",
   robots: "noindex, nofollow",
 };
 
@@ -52,6 +59,7 @@ export async function withSuspendedStoreMetadataFallback(
   try {
     return await fn();
   } catch (error) {
+    if (isStorePausedError(error)) return PAUSED_STORE_METADATA;
     if (isStoreSuspendedError(error)) return SUSPENDED_STORE_METADATA;
     if (isStoreComingSoonError(error)) {
       return comingSoonStoreMetadata(comingSoonStoreNameOf(error));
