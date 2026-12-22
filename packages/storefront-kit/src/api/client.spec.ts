@@ -308,8 +308,8 @@ describe("ApiClient — private routes", () => {
   };
   let calls: InternalAxiosRequestConfig[];
 
-  const build = (baseUrl: string, withApiKey?: boolean) => {
-    const c = new ApiClient(baseUrl, { withApiKey });
+  const build = (baseUrl: string, withApiKey?: boolean, storeRef?: string) => {
+    const c = new ApiClient(baseUrl, { withApiKey, storeRef });
     c.getAxiosInstance().defaults.adapter = async config => {
       calls.push(config);
       return { data: {}, status: 200, statusText: "OK", headers: {}, config };
@@ -364,10 +364,16 @@ describe("ApiClient — private routes", () => {
     expect((console.error as any).mock.calls).toHaveLength(1);
   });
 
-  it("a proxied store client sends the same call", async () => {
-    const proxied = build("/store/a/api/backend", false);
+  it("a proxied store client sends the same call, without the store's ref", async () => {
+    const proxied = build("/api/backend", false, "a");
     await proxied.post("/storefront/stores/a/orders", {});
-    expect(calls).toHaveLength(1);
+    expect(calls.map(c => c.url)).toEqual(["/orders"]);
+  });
+
+  it("a proxied store client never shortens another store's path", async () => {
+    const proxied = build("/api/backend", false, "a");
+    await proxied.get("/storefront/stores/b/cart");
+    expect(calls.map(c => c.url)).toEqual(["/storefront/stores/b/cart"]);
   });
 });
 
@@ -396,14 +402,20 @@ describe("ApiClient — public reads in the browser", () => {
   });
 
   it("go to the store's proxy, with no key and marked anonymous", async () => {
-    await build().get("/storefront/stores/a/search/catalog?q=*&page=1");
-    expect(calls[0]!.baseURL).toMatch(/\/api\/backend$/);
-    expect(calls[0]!.baseURL).not.toContain("api.test");
-    expect(calls[0]!.url).toBe(
-      "/storefront/stores/a/search/catalog?q=*&page=1"
+    // "test-store" is the configured store (vitest.config.ts).
+    await build().get(
+      "/storefront/stores/test-store/search/catalog?q=*&page=1"
     );
+    expect(calls[0]!.baseURL).toBe("/api/backend");
+    expect(calls[0]!.url).toBe("/search/catalog?q=*&page=1");
     expect(calls[0]!.headers.get("x-storefront-api-key")).toBeFalsy();
     expect(calls[0]!.headers.get("x-ecomweb-anonymous-read")).toBe("1");
+  });
+
+  it("name the store when it is not this site's, so the proxy refuses them", async () => {
+    await build().get("/storefront/stores/other/collections");
+    expect(calls[0]!.baseURL).toBe("/api/backend");
+    expect(calls[0]!.url).toBe("/storefront/stores/other/collections");
   });
 
   it("stay direct for an unlisted route, another host or the caller's own key", async () => {

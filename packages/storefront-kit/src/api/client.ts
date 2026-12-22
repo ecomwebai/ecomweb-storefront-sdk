@@ -29,6 +29,7 @@ import {
   ANONYMOUS_READ_HEADER,
   findPrivateStorefrontRoute,
   proxiedReadStoreRef,
+  toProxyUrl,
 } from "./proxy-routes";
 import { serverApiHeaders } from "./server-headers";
 import { cachedServerRead } from "./server-read-cache";
@@ -60,6 +61,8 @@ interface ApiClientOptions {
    * (`lib/api/proxy.ts`), which attaches the key server-side.
    */
   withApiKey?: boolean;
+  /** The store a proxied client serves; its ref is left out of every URL. */
+  storeRef?: string;
   timeout?: number;
 }
 
@@ -79,19 +82,24 @@ function targetsOwnApi(config: AxiosRequestConfig): boolean {
 }
 
 /**
- * In the browser, the store proxy that carries a public read instead of the
+ * In the browser, the store whose proxy carries a public read instead of the
  * API's own host; null when the call goes out as is (on the server, a route
  * the proxy does not list, another host, or a caller's own key).
  */
-function browserProxyBaseFor(config: InternalAxiosRequestConfig) {
+function browserProxyStoreFor(config: InternalAxiosRequestConfig) {
   if (typeof window === "undefined" || !targetsOwnApi(config)) return null;
   const key = config.headers.get("x-storefront-api-key");
   if (key && key !== publicConfig().storefrontApiKey) return null;
-  const storeRef = proxiedReadStoreRef(
-    config.method ?? "get",
-    config.url ?? ""
-  );
-  return storeRef ? storeApiPath(storeRef, "backend") : null;
+  return proxiedReadStoreRef(config.method ?? "get", config.url ?? "");
+}
+
+/**
+ * The store this site serves, where the browser knows it (single-store mode);
+ * else the one the call names.
+ */
+function siteStoreRef(named: string): string {
+  const { mode, storeRef } = publicConfig();
+  return (mode === "single" && storeRef) || named;
 }
 
 // Route patterns already reported, so a retry loop logs once.
@@ -100,12 +108,14 @@ const reportedPrivateRoutes = new Set<string>();
 class ApiClient implements AuthenticatedApiClient {
   private axiosInstance: AxiosInstance;
   private withApiKey: boolean;
+  private storeRef: string | undefined;
 
   constructor(
     baseUrl: string = publicConfig().apiUrl,
     options?: ApiClientOptions
   ) {
     this.withApiKey = options?.withApiKey ?? true;
+    this.storeRef = options?.storeRef;
 
     const defaultHeaders: Record<string, string> = {
       "Content-Type": "application/json",
@@ -131,9 +141,15 @@ class ApiClient implements AuthenticatedApiClient {
       async config => {
         // Ensure API key is always present (in case instance was created before env loaded)
         const platformApiKey = publicConfig().storefrontApiKey;
-        const proxyBase = this.withApiKey ? browserProxyBaseFor(config) : null;
-        if (proxyBase) {
-          config.baseURL = proxyBase;
+        const proxyStore = this.withApiKey
+          ? browserProxyStoreFor(config)
+          : null;
+        if (this.storeRef && config.url) {
+          config.url = toProxyUrl(this.storeRef, config.url);
+        }
+        if (proxyStore) {
+          config.baseURL = storeApiPath(proxyStore, "backend");
+          config.url = toProxyUrl(siteStoreRef(proxyStore), config.url!);
           config.headers.delete("x-storefront-api-key");
           config.headers.set(ANONYMOUS_READ_HEADER, "1");
         } else if (
@@ -148,7 +164,7 @@ class ApiClient implements AuthenticatedApiClient {
         // IP (see serverApiHeaders). An explicit key from the caller wins.
         if (
           this.withApiKey &&
-          !proxyBase &&
+          !proxyStore &&
           config.headers["x-storefront-api-key"] === platformApiKey &&
           targetsOwnApi(config)
         ) {
@@ -430,13 +446,13 @@ class ApiClient implements AuthenticatedApiClient {
  * Key-authenticated client for the API's public endpoints; it never carries a
  * session token (see the request interceptor above). On the server it calls
  * the API directly. In the browser, the public store reads go through the
- * store's same-origin proxy instead (`browserProxyBaseFor`).
+ * store's same-origin proxy instead (`browserProxyStoreFor`).
  */
 export const publicApiClient = new ApiClient(publicConfig().apiUrl);
 
 /**
  * A store-scoped instance whose baseURL is the same-origin proxy route
- * `/store/<storeRef>/api/backend`, so the httpOnly session cookie is sent with
+ * (`storeApiPath`), so the httpOnly session cookie is sent with
  * every request and `lib/api/proxy.ts` turns it into a bearer token
  * server-side. It deliberately does NOT send `x-storefront-api-key` from the
  * browser: the proxy attaches it.
@@ -447,6 +463,7 @@ export const publicApiClient = new ApiClient(publicConfig().apiUrl);
 export function createStoreApiClient(storeRef: string): ApiClient {
   return new ApiClient(storeApiPath(storeRef, "backend"), {
     withApiKey: false,
+    storeRef,
     timeout: 20000,
   });
 }

@@ -1,6 +1,6 @@
 import { publicNextUrl } from "../request/public-url";
 import { REQUEST_PATH_HEADER } from "../request/request-path";
-import { SERVED_STORE_HEADER } from "../request/served-store";
+import { isRootApiPath, SERVED_STORE_HEADER } from "../request/served-store";
 import {
   applyThemePreview,
   hasThemePreview,
@@ -22,6 +22,7 @@ import type { StorefrontMode } from "../config/mode";
 import { publicConfig } from "../config/public";
 import { lookupRedirect } from "../redirects/lookup-redirect";
 import { multiTenantStorePath } from "../store-scope";
+import { isLocalDevelopmentHost } from "../store-scope/local-host";
 import { getStoreByHost } from "../stores/get-store-by-host";
 import { STORE_COMING_SOON_REDIRECT_PATH } from "../stores/store-coming-soon";
 import {
@@ -152,20 +153,6 @@ function hostLookupPreviewToken(req: NextRequest): string | null {
     req.cookies.get(storePreviewCookieName("/"))?.value,
     req.cookies.get(themePreviewCookieName("/"))?.value
   );
-}
-
-/**
- * Path-based dev access: only outside production, and only the host named
- * exactly `localhost`, `127.0.0.1` or `[::1]` (port ignored). A look-alike such
- * as `mylocalhostshop.com` is a store host, so a client cannot choose the
- * served store through the path there.
- */
-function isLocalDevelopmentHost(host: string): boolean {
-  if (process.env.NODE_ENV === "production") return false;
-  const hostname = host.startsWith("[")
-    ? host.slice(0, host.indexOf("]") + 1)
-    : host.split(":")[0];
-  return ["localhost", "127.0.0.1", "[::1]"].includes(hostname.toLowerCase());
 }
 
 /**
@@ -374,8 +361,12 @@ async function multiTenant(req: NextRequest): Promise<NextResponse> {
         }
 
         // Check for URL redirects BEFORE rewriting
-        // Skip redirect check if path already starts with /store/ (internal rewrite)
-        if (!pathname.startsWith(multiTenantStorePath(storeRef))) {
+        // Skip redirect check if path already starts with /store/ (internal
+        // rewrite), and on the storefront's own API routes.
+        if (
+          !pathname.startsWith(multiTenantStorePath(storeRef)) &&
+          !isRootApiPath(pathname)
+        ) {
           const redirect = await lookupRedirect(storeRef, pathname);
 
           if (redirect) {
@@ -475,7 +466,11 @@ async function multiTenant(req: NextRequest): Promise<NextResponse> {
 
   let response: NextResponse;
 
-  if (hostStoreRef) {
+  if (hostStoreRef && isRootApiPath(pathname)) {
+    // The browser's own API calls: the route reads the store from the stamp.
+    // Not rewritten, which would name the store in a response header.
+    response = NextResponse.next(init);
+  } else if (hostStoreRef) {
     const url = req.nextUrl.clone();
     // Only rewrite if the path doesn't already start with /store/
     if (!url.pathname.startsWith(multiTenantStorePath(hostStoreRef))) {
@@ -483,9 +478,8 @@ async function multiTenant(req: NextRequest): Promise<NextResponse> {
     }
 
     response = NextResponse.rewrite(url, init);
-    // Add headers to indicate this is a domain-mapped store
+    // Marks a domain-mapped store. Never its ref: the browser reads this.
     response.headers.set("x-store-domain", "true");
-    response.headers.set("x-store-ref", hostStoreRef);
   } else if (hostStoreSuspended) {
     // A platform admin suspended this store. The 403 the backend returned
     // for a domain lookup carries no ref/id to route on (see
@@ -548,7 +542,9 @@ async function multiTenant(req: NextRequest): Promise<NextResponse> {
  */
 async function singleStore(req: NextRequest): Promise<NextResponse> {
   const pathname = req.nextUrl.pathname;
-  if (METADATA_FILES.includes(pathname))
+  // The API routes take the store from the config and refresh the session
+  // themselves.
+  if (METADATA_FILES.includes(pathname) || isRootApiPath(pathname))
     return NextResponse.next(withoutInternalHeaders(req));
 
   const storeRef = publicConfig().storeRef as string;
@@ -621,5 +617,10 @@ export const storefrontMiddlewareConfig = {
      * - favicon.ico (favicon file)
      */
     "/((?!api|_next/static|_next/image|_vercel|favicon.ico).*)",
+    /*
+     * The browser's own API calls name no store, so on a multi-store site
+     * they need the host's store stamped (isRootApiPath, same paths).
+     */
+    "/api/(backend|auth)/(.*)",
   ],
 };

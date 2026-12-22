@@ -4,44 +4,56 @@ import {
   matchProxiedRoute,
   PROXIED_STOREFRONT_ROUTES,
   proxiedReadStoreRef,
+  toApiSegments,
+  toProxyUrl,
 } from "./proxy-routes";
 
 describe("PROXIED_STOREFRONT_ROUTES", () => {
   it("lists no public/ route and puts every route under storefront/stores/:storeRef", () => {
     for (const r of PROXIED_STOREFRONT_ROUTES) {
       expect(r.path.startsWith("public/"), r.path).toBe(false);
-      expect(`${r.path}/`.startsWith("storefront/stores/:storeRef/"), r.path).toBe(
-        true
-      );
+      expect(
+        `${r.path}/`.startsWith("storefront/stores/:storeRef/"),
+        r.path
+      ).toBe(true);
     }
   });
 
   it("does not match the old public/, tenant/ or signed-in cart paths", () => {
-    expect(matchProxiedRoute("GET", ["public", "stores", "a", "cart"])).toBeNull();
+    expect(
+      matchProxiedRoute("GET", ["public", "stores", "a", "cart"])
+    ).toBeNull();
     expect(matchProxiedRoute("GET", ["stores", "a", "cart"])).toBeNull();
     expect(
       matchProxiedRoute("GET", ["tenant", "stores", "a", "customers", "orders"])
     ).toBeNull();
     expect(
-      matchProxiedRoute("GET", ["storefront", "stores", "a", "customers", "cart"])
+      matchProxiedRoute("GET", [
+        "storefront",
+        "stores",
+        "a",
+        "customers",
+        "cart",
+      ])
     ).not.toBeNull();
   });
 
   it("matches a guest cart line update and returns the path's store", () => {
     expect(
-      matchProxiedRoute("PUT", ["storefront", "stores", "a", "cart", "items", "9"])
-        ?.storeRef
+      matchProxiedRoute("PUT", [
+        "storefront",
+        "stores",
+        "a",
+        "cart",
+        "items",
+        "9",
+      ])?.storeRef
     ).toBe("a");
   });
 
   it("refuses server-only reads, unknown paths, wrong methods and extra segments", () => {
     expect(
-      matchProxiedRoute("GET", [
-        "storefront",
-        "stores",
-        "a",
-        "sitemap-data",
-      ])
+      matchProxiedRoute("GET", ["storefront", "stores", "a", "sitemap-data"])
     ).toBeNull();
     expect(
       matchProxiedRoute("GET", ["storefront", "stores", "domain", "shop.test"])
@@ -117,7 +129,8 @@ describe("PROXIED_STOREFRONT_ROUTES", () => {
       ])
     ).not.toBeNull();
     expect(
-      matchProxiedRoute("POST", ["storefront", "stores", "a", "web-vitals"])?.storeRef
+      matchProxiedRoute("POST", ["storefront", "stores", "a", "web-vitals"])
+        ?.storeRef
     ).toBe("a");
   });
 
@@ -154,16 +167,21 @@ describe("proxiedReadStoreRef", () => {
       "/products/slug/gi%C3%A0y-ch%E1%BA%A1y",
       "/blog/posts/1/comments",
     ]) {
-      expect(proxiedReadStoreRef("get", `/storefront/stores/a${path}`), path).toBe(
-        "a"
-      );
+      expect(
+        proxiedReadStoreRef("get", `/storefront/stores/a${path}`),
+        path
+      ).toBe("a");
     }
   });
 
   it("is null for private routes, writes, and paths the proxy refuses", () => {
     expect(proxiedReadStoreRef("GET", "/storefront/stores/a/cart")).toBeNull();
-    expect(proxiedReadStoreRef("POST", "/storefront/stores/a/collections")).toBeNull();
-    expect(proxiedReadStoreRef("GET", "/storefront/stores/a/products/a%2Fb")).toBeNull();
+    expect(
+      proxiedReadStoreRef("POST", "/storefront/stores/a/collections")
+    ).toBeNull();
+    expect(
+      proxiedReadStoreRef("GET", "/storefront/stores/a/products/a%2Fb")
+    ).toBeNull();
   });
 });
 
@@ -176,7 +194,10 @@ describe("isPrivateStorefrontPath", () => {
       )
     ).toBe(true);
     expect(
-      isPrivateStorefrontPath("get", "/storefront/stores/a/blog/posts/1/comments")
+      isPrivateStorefrontPath(
+        "get",
+        "/storefront/stores/a/blog/posts/1/comments"
+      )
     ).toBe(false);
   });
 
@@ -184,9 +205,9 @@ describe("isPrivateStorefrontPath", () => {
     expect(isPrivateStorefrontPath("GET", "/storefront/stores/%61/cart")).toBe(
       true
     );
-    expect(isPrivateStorefrontPath("GET", "/storefront/stores/a/products/1")).toBe(
-      false
-    );
+    expect(
+      isPrivateStorefrontPath("GET", "/storefront/stores/a/products/1")
+    ).toBe(false);
   });
 });
 
@@ -239,5 +260,36 @@ describe("matchProxiedRoute rejects unsafe segments", () => {
 
   it("still matches an ordinary id", () => {
     expect(matchProxiedRoute("PUT", [...base, "item-9"])).not.toBeNull();
+  });
+});
+
+describe("toProxyUrl and toApiSegments", () => {
+  it("take the store's ref out of a call and put it back", () => {
+    for (const { path } of PROXIED_STOREFRONT_ROUTES) {
+      const full = `/${path.replace(":storeRef", "a").replace(/:\w+/g, "v1")}`;
+      const short = toProxyUrl("a", `${full}?x=/storefront/stores/a`);
+      expect(short).not.toMatch(/^\/storefront/);
+      const [route, query] = short.split("?");
+      expect(query).toBe("x=/storefront/stores/a");
+      expect(
+        `/${toApiSegments("a", route!.slice(1).split("/")).join("/")}`
+      ).toBe(full);
+    }
+  });
+
+  it("never turn a path into another site's URL", () => {
+    const url = "/storefront/stores/a//evil.test/x";
+    expect(toProxyUrl("a", url)).toBe(url);
+  });
+
+  it("leave another store's path, and one that names the store, alone", () => {
+    expect(toProxyUrl("a", "/storefront/stores/b/cart")).toBe(
+      "/storefront/stores/b/cart"
+    );
+    expect(toProxyUrl("a", "/storefront/stores/domain/shop.test")).toBe(
+      "/storefront/stores/domain/shop.test"
+    );
+    const spelledOut = ["storefront", "stores", "b", "cart"];
+    expect(toApiSegments("a", spelledOut)).toEqual(spelledOut);
   });
 });

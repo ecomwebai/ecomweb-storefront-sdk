@@ -128,7 +128,7 @@ describe("proxy — suspended-store host resolution", () => {
 
     const rewriteTarget = response.headers.get("x-middleware-rewrite");
     expect(rewriteTarget).toContain("/store/abc123/products/widget");
-    expect(response.headers.get("x-store-ref")).toBe("abc123");
+    expect(response.headers.get("x-store-ref")).toBeNull();
   });
 });
 
@@ -1277,16 +1277,33 @@ describe("proxy — the served-store stamp", () => {
 
   // The backend proxy and auth routes trust the stamp only because the
   // middleware runs on them (and so strips a client copy) there.
-  it("runs on the per-store proxy and auth routes, not on root /api", () => {
+  it("runs on the proxy and auth routes, not on the rest of root /api", () => {
     const matches = (path: string) =>
-      new RegExp(`^${config.matcher[0]}$`).test(path);
+      config.matcher.some(matcher => new RegExp(`^${matcher}$`).test(path));
     expect(matches("/store/abc/api/backend/storefront/stores/abc/cart")).toBe(
       true
     );
     expect(matches("/store/abc/api/auth/login")).toBe(true);
-    expect(matches("/api/auth/login")).toBe(false);
-    expect(matches("/api/backend/storefront/stores/abc/cart")).toBe(false);
+    expect(matches("/api/auth/login")).toBe(true);
+    expect(matches("/api/backend/cart")).toBe(true);
+    expect(matches("/api/health")).toBe(false);
   });
+
+  it.each(["/api/backend/cart", "/api/auth/session"])(
+    "stamps the host's store on the browser's %s, over a client copy",
+    async path => {
+      getStoreByHost.mockResolvedValue(resolved());
+      const req = new NextRequest(`https://shop.test${path}?x=1`, {
+        headers: { host: "shop.test", "x-ecomweb-served-store": "evil" },
+      });
+      const res = await proxy(req);
+      expect(stamp(res)).toBe("abc");
+      // A rewrite would name the store in a response header.
+      expect(res.headers.get("x-middleware-rewrite")).toBeNull();
+      expect(lookupRedirect).not.toHaveBeenCalled();
+      expect(res.headers.get("x-store-ref")).toBeNull();
+    }
+  );
 
   it("stamps the host's store on a store's proxied cart call, over a client copy", async () => {
     getStoreByHost.mockResolvedValue(resolved());

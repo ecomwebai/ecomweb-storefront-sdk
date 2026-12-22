@@ -1,5 +1,19 @@
 # @ecomweb/storefront-kit
 
+## 0.21.0
+
+### Minor Changes
+
+- 5723bf5: The browser's calls to your site's own API routes no longer name the store: `/api/backend/cart` instead of `/api/backend/storefront/stores/<ref>/cart`. The server adds the ref. Paths in the old form still work, and a single-store site needs no code change.
+
+  In the browser, `storeApiPath` now returns `/api/...` on every store host, not only on single-store sites. A multi-store app must add the root `/api/backend` route and the new `/api/(backend|auth)/(.*)` matcher in `proxy.ts`. The middleware no longer sends the `x-store-ref` response header.
+
+  Cart, order, account and sign-in answers from these routes now carry `Cache-Control: private, no-store`. Public catalog reads keep the lifetime the API gives them.
+
+### Patch Changes
+
+- @ecomweb/sdk@0.21.0
+
 ## 0.20.0
 
 ### Minor Changes

@@ -91,8 +91,17 @@ describe("servedStoreRef", () => {
     expect(servedStoreRef(headers("evil", "/api/auth/login"))).toBe("demo");
   });
 
-  it("ignores a forged stamp on /api/auth/*, outside the middleware matcher", () => {
+  it("reads the stamp on the browser's root API routes, which the middleware covers", () => {
     config.mode = "multi";
-    expect(servedStoreRef(headers("evil", "/api/auth/login"))).toBeNull();
+    expect(servedStoreRef(headers("abc", "/api/auth/login"))).toBe("abc");
+    expect(servedStoreRef(headers("abc", "/api/backend/cart"))).toBe("abc");
   });
+
+  it.each(["/api/health", "/api/backendx/cart", "/api/%62ackend/cart", "/api"])(
+    "ignores a forged stamp on %s, outside the middleware matcher",
+    pathname => {
+      config.mode = "multi";
+      expect(servedStoreRef(headers("evil", pathname))).toBeNull();
+    }
+  );
 });

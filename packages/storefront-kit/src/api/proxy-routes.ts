@@ -4,7 +4,7 @@
  * A route in this list goes through the proxy, which attaches the storefront
  * secret key server-side. That includes the public catalog and content reads:
  * in the browser, the direct API client sends every read listed here to the
- * proxy (`browserProxyBaseFor`), so a shopper's browser never calls the API's
+ * proxy (`browserProxyStoreFor`), so a shopper's browser never calls the API's
  * own host. A private route missing here is broken in the
  * browser and refused by the proxy. This is the single list to edit; it must
  * agree with the API's route table (`@StorefrontAccess` classification).
@@ -131,6 +131,47 @@ export const PROXIED_STOREFRONT_ROUTES: readonly ProxiedRoute[] = [
   pub(`${GUEST}/shipping/locations`),
   pub(`${GUEST}/url-redirects/lookup`),
 ];
+
+const STORE_PREFIX = ["storefront", "stores"] as const;
+
+/** Names the store itself (`GUEST`), whose path under the store is empty. */
+const STORE_ITSELF = "store";
+
+/**
+ * The URL the browser sends to the proxy for an API path: the part under the
+ * store, `/storefront/stores/<ref>/cart?x=1` -> `/cart?x=1` (the store itself
+ * is `/store`). The ref stays out of the browser's calls; the server knows
+ * which store it serves and puts it back (`toApiSegments`).
+ *
+ * A path naming a store other than `storeRef` is returned as is, so the proxy
+ * refuses it instead of answering for the wrong store. That needs a caller
+ * that knows its own store: in multi mode `publicApiClient` does not, so it
+ * always reads the store of the page's host. A path with an empty first
+ * segment stays whole too: `//host/x` alone would be another site's URL.
+ */
+export function toProxyUrl(storeRef: string, url: string): string {
+  const match = /^\/storefront\/stores\/([^/?#]+)([^?#]*)(.*)$/.exec(url);
+  if (!match || decodeSegment(match[1]!) !== storeRef) return url;
+  if (match[2]!.startsWith("//")) return url;
+  const path = match[2]!.replace(/\/+$/, "");
+  return `${path || `/${STORE_ITSELF}`}${match[3]}`;
+}
+
+/**
+ * The API path segments a proxied call names, with `storeRef`, the store this
+ * request serves, put back. Paths that already spell out
+ * `storefront/stores/<ref>` (pages loaded before an upgrade) pass unchanged.
+ */
+export function toApiSegments(
+  storeRef: string,
+  segments: readonly string[]
+): string[] {
+  if (segments.length === 0 || segments[0] === STORE_PREFIX[0])
+    return [...segments];
+  const rest =
+    segments.length === 1 && segments[0] === STORE_ITSELF ? [] : segments;
+  return [...STORE_PREFIX, storeRef, ...rest];
+}
 
 const PARSED = PROXIED_STOREFRONT_ROUTES.map(route => ({
   route,

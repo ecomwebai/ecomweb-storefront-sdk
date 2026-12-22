@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { publicConfig } from "../config/public";
 import { publicNextUrl } from "../request/public-url";
-import { SERVED_STORE_HEADER } from "../request/served-store";
+import { isRootApiPath, SERVED_STORE_HEADER } from "../request/served-store";
 
 /**
  * The store this request serves: the configured store in single mode, the
@@ -14,10 +14,11 @@ export function servedStoreRef(request: {
 }): string | null {
   const config = publicConfig();
   if (config.mode === "single") return config.storeRef ?? null;
-  // The middleware matcher excludes paths starting with `api` (e.g.
-  // /api/auth/*), so such a request never had a client copy stripped: its
+  // Of the paths starting with `api`, the middleware matcher covers only the
+  // browser's API routes. On any other, no client copy was stripped: the
   // stamp is whatever the client sent.
-  if (/^\/api/.test(request.nextUrl.pathname)) return null;
+  const { pathname } = request.nextUrl;
+  if (/^\/api/.test(pathname) && !isRootApiPath(pathname)) return null;
   return request.headers.get(SERVED_STORE_HEADER) || null;
 }
 

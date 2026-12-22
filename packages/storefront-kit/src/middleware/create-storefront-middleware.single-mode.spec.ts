@@ -51,6 +51,15 @@ describe("proxy (single)", () => {
     );
   });
 
+  it("lets the store's API routes through untouched", async () => {
+    const res = await proxy(
+      new NextRequest("https://shop.example.com/api/backend/cart")
+    );
+    expect(res.headers.get("x-middleware-next")).toBe("1");
+    expect(res.headers.get("set-cookie")).toBeNull();
+    expect(lookupRedirect).not.toHaveBeenCalled();
+  });
+
   it("stamps the request as host-mapped so cookies use Path=/", async () => {
     const res = await proxy(new NextRequest("https://shop.example.com/"));
     expect(res.headers.get("x-middleware-request-x-ecomweb-host-mapped")).toBe(

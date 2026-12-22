@@ -8,9 +8,7 @@ it("posts to the store's own proxy, without a key", async () => {
   vi.stubGlobal("fetch", send);
   await sendWebVitals("abc", { metrics: [] });
   const [url, init] = send.mock.calls[0] as [string, RequestInit];
-  expect(url).toMatch(
-    /^\/.*api\/backend\/storefront\/stores\/abc\/web-vitals$/
-  );
+  expect(url).toBe("/api/backend/web-vitals");
   expect(new Headers(init.headers).has("x-storefront-api-key")).toBe(false);
 });
 

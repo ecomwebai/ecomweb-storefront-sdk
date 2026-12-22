@@ -43,15 +43,12 @@ export async function sendWebVitals(
   payload: WebVitalsPayload
 ): Promise<void> {
   try {
-    await fetch(
-      `${storeApiPath(storeRef, "backend")}/storefront/stores/${encodeURIComponent(storeRef)}/web-vitals`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-        keepalive: true, // Ensures request completes even if page unloads
-      }
-    );
+    await fetch(storeApiPath(storeRef, "backend/web-vitals"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      keepalive: true, // Ensures request completes even if page unloads
+    });
   } catch (error) {
     console.error("Failed to send Web Vitals:", error);
   }

@@ -26,8 +26,9 @@ export const STORE_PREVIEW_HEADER = "x-store-preview";
  * preview token from the host lookup to the render, in place of the cookie.
  * Only the middleware sets it, and it deletes any value the client sent on
  * every request it lets through, as it does for `THEME_PREVIEW_HOST_HEADER`,
- * so a reader can trust it on any path the matcher covers. Root `/api/*` is
- * outside the matcher; the backend proxy ignores it there.
+ * so a reader can trust it on any path the matcher covers. Of the root
+ * `/api/*` paths that is only the browser's API routes (`isRootApiPath`), and
+ * only for certain in multi mode; the backend proxy ignores it elsewhere.
  */
 export const STORE_PREVIEW_TOKEN_HEADER = "x-ecomweb-store-preview-token";
 

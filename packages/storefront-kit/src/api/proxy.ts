@@ -17,6 +17,8 @@ import {
   createAuthApi,
   storefrontSecretKey,
 } from "../auth/sdk";
+import { publicConfig } from "../config/public";
+import { isRootApiPath } from "../request/served-store";
 import { multiTenantStorePath } from "../store-scope";
 import {
   firstLivePreviewToken,
@@ -28,6 +30,7 @@ import { isSameOriginRequest, proxyNotFound } from "./proxy-guard";
 import {
   ANONYMOUS_READ_HEADER,
   matchProxiedRoute,
+  toApiSegments,
   type ProxiedRoute,
 } from "./proxy-routes";
 
@@ -38,9 +41,10 @@ import {
  *
  * The browser holds only the publishable key, and session tokens live in
  * httpOnly, store-scoped cookies (`lib/auth/cookies.ts`) that browser JS
- * cannot read. So the browser calls `/store/<storeRef>/api/backend/<path>`
- * (same origin, so the cookie is sent) and this handler, on the server,
- * attaches the storefront secret key and the bearer token before forwarding.
+ * cannot read. So the browser calls `/api/backend/<path under the store>`
+ * (same origin, so the cookie is sent) and this handler, on the server, adds
+ * the store's ref, the storefront secret key and the bearer token before
+ * forwarding.
  * In the shared app that secret is a platform key valid for every store, so
  * the proxy is locked down: only same-origin callers, only the routes in
  * `PROXIED_STOREFRONT_ROUTES` (closed by default), and only for the store
@@ -170,19 +174,20 @@ function resolveTarget(segments: string[], search: string): URL | null {
  * a preview host's token the middleware stamped, else the store preview
  * cookie, else the theme preview cookie (`storePreviewTokenFrom`).
  *
- * The stamp is trusted only under `/store/<ref>/`: the middleware's matcher
- * covers that path, and every response there that reaches this route drops
- * a client's copy of the header first. Root `/api/*` (the single-store
- * proxy) is outside the matcher, so the header there is whatever the client
- * sent, and only the cookies count.
+ * The stamp is trusted only under `/store/<ref>/`, and on a multi-store
+ * site's root API routes: the middleware covers those paths, and every
+ * response there that reaches this route drops a client's copy of the header
+ * first. A single-store site's root `/api/*` may be outside its matcher, so
+ * the header there is whatever the client sent, and only the cookies count.
  */
 export function storePreviewTokenFor(
   request: NextRequest,
   storeRef: string
 ): string | null {
-  const stamped = request.nextUrl.pathname.startsWith(
-    `${multiTenantStorePath(storeRef)}/`
-  );
+  const { pathname } = request.nextUrl;
+  const stamped =
+    pathname.startsWith(`${multiTenantStorePath(storeRef)}/`) ||
+    (publicConfig().mode === "multi" && isRootApiPath(pathname));
   return storePreviewTokenFrom(
     request.cookies,
     stamped
@@ -322,9 +327,10 @@ function respond(
 export async function handleBackendProxy(
   request: NextRequest,
   storeRef: string,
-  segments: string[]
+  requested: string[]
 ): Promise<NextResponse> {
   const method = request.method;
+  const segments = toApiSegments(storeRef, requested);
   if (!isSameOriginRequest(request)) {
     return refuse("cross-site", storeRef, method);
   }

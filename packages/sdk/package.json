@@ -1,6 +1,6 @@
 {
   "name": "@ecomweb/sdk",
-  "version": "0.20.0",
+  "version": "0.21.0",
   "description": "ecomweb storefront API client",
   "license": "MIT",
   "type": "module",

@@ -31,7 +31,10 @@ behaviour; it defaults to `single`:
 import { createStorefrontMiddleware } from "@ecomweb/storefront-kit/middleware";
 export default createStorefrontMiddleware();
 export const config = {
-  matcher: ["/((?!api|_next/static|_next/image|favicon.ico).*)"],
+  matcher: [
+    "/((?!api|_next/static|_next/image|_vercel|favicon.ico).*)",
+    "/api/(backend|auth)/(.*)",
+  ],
 };
 
 // app/api/auth/[...route]/route.ts
@@ -42,6 +45,10 @@ export const { GET, POST } = createAuthRoutes();
 import { createBackendProxy } from "@ecomweb/storefront-kit/server";
 export const { GET, POST, PUT, PATCH, DELETE } = createBackendProxy();
 ```
+
+Copy both `matcher` lines. In `multi` mode the second is required: the
+middleware tells the API routes which store the host serves and strips any
+copy of that header a client sends. Without it a client can name the store.
 
 Wrap the store layout in `<StorefrontKitProvider store={store} onNotice={…}>`;
 `onNotice` receives the kit's messages (item added, request failed) for your
@@ -56,8 +63,13 @@ Needs kit 0.15.0. Carts, checkout, orders and accounts need a storefront
 `NEXT_PUBLIC_PLATFORM_API_KEY` / `ECOMWEB_PUBLISHABLE_KEY`. Server-side
 `PLATFORM_API_KEY` is retired. `next build` needs no secret.
 
-- `createStoreSdk(storeRef)` (browser): public calls go direct; private calls
-  go to the same-origin proxy, which holds the secret.
+- `createStoreSdk(storeRef)` (browser): every call goes to the same-origin
+  proxy, which holds the secret.
+- The browser's URLs leave the store out, because the server knows it:
+  `/api/backend/<path>` on your site is `/storefront/stores/<ref>/<path>` in
+  the API reference, so `/api/backend/cart` is the store's cart. The store
+  itself is `/api/backend/store`. You still pass `storeRef` to the SDK. On
+  localhost in `multi` mode the prefix is `/store/<ref>/api/backend`.
 - `getServerSdk()` (`/server`): the server SDK signed with the secret key, for
   server components and route handlers. Shopper-side methods on it fail with
   `SDK_SHOPPER_CALL_ON_SERVER`.

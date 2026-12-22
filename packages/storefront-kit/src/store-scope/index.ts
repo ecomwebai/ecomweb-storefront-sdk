@@ -1,4 +1,5 @@
 import { publicConfig } from "../config/public";
+import { isLocalDevelopmentHost } from "./local-host";
 
 /**
  * The one place that knows which store a request serves and what its URLs look
@@ -54,9 +55,19 @@ export function storePath(storeRef: string, path = ""): string {
   return multiTenantStorePath(storeRef, path);
 }
 
+/** In the browser: whether this page's host, not its path, names the store. */
+function hostNamesStore(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    !isLocalDevelopmentHost(window.location?.host ?? "")
+  );
+}
+
 /**
  * Builds the path of the storefront's own API routes for a store:
- * `/store/<ref>/api/…` in multi-store mode, `/api/…` in single-store mode.
+ * `/api/…` in the browser, where the host already names the store, so the URL
+ * does not. In multi-store mode it is `/store/<ref>/api/…` on localhost, where
+ * only the path names the store, and on the server, which cannot tell.
  *
  * @param storeRef - The store's ref.
  * @param subpath - Route under the API prefix, such as `auth/session`.
@@ -64,6 +75,6 @@ export function storePath(storeRef: string, path = ""): string {
  */
 export function storeApiPath(storeRef: string, subpath: string): string {
   const rest = subpath.replace(/^\/+/, "");
-  if (isSingle()) return `/api/${rest}`;
+  if (isSingle() || hostNamesStore()) return `/api/${rest}`;
   return `/store/${encodeURIComponent(storeRef)}/api/${rest}`;
 }

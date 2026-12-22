@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { handleBackendProxy } from "./proxy";
+import { resetPublicConfigForTests } from "../config/public";
 
 vi.mock("../auth/sdk", () => ({
   backendBaseUrl: () => "http://api.test",
@@ -55,6 +56,36 @@ const onShopPost = (headers: Record<string, string>) =>
     body: JSON.stringify({ variant_id: "v1", quantity: 1 }),
   });
 
+describe("handleBackendProxy — paths without the store's ref", () => {
+  it.each([
+    { segs: ["cart"], path: "/cart" },
+    { segs: ["customers", "cart"], path: "/customers/cart" },
+    { segs: ["products", "slug", "giày"], path: "/products/slug/gi%C3%A0y" },
+    { segs: ["store"], path: "" },
+  ])("puts the served store back into $segs", async ({ segs, path }) => {
+    const res = await handleBackendProxy(
+      onShop(SAME_ORIGIN, "/store/abc/api/backend/x?q=1"),
+      "abc",
+      segs
+    );
+    expect(res.status).toBe(200);
+    expect(upstreamUrls).toEqual([
+      `http://api.test/storefront/stores/abc${path}?q=1`,
+    ]);
+  });
+
+  it.each([
+    [["sitemap-data"]],
+    [["domain", "shop.test"]],
+    [["..", "xyz"]],
+    [[]],
+  ])("still refuses what is not listed: %j", async segs => {
+    const res = await handleBackendProxy(onShop(SAME_ORIGIN), "abc", segs);
+    expect(res.status).toBe(404);
+    expect(upstreamUrls).toHaveLength(0);
+  });
+});
+
 describe("handleBackendProxy — lockdown", () => {
   it("404s the old public/ prefix and never forwards it", async () => {
     const res = await handleBackendProxy(
@@ -85,8 +116,14 @@ describe("handleBackendProxy — lockdown", () => {
     for (const [headers, segs] of [
       [SAME_ORIGIN, ["storefront", "stores", "abc", "sitemap-data"]],
       [SAME_ORIGIN, ["storefront", "stores", "abc", "..", "cart"]],
-      [{ "sec-fetch-site": "same-site" }, ["storefront", "stores", "abc", "cart"]],
-      [{ "sec-fetch-site": "cross-site" }, ["storefront", "stores", "abc", "cart"]],
+      [
+        { "sec-fetch-site": "same-site" },
+        ["storefront", "stores", "abc", "cart"],
+      ],
+      [
+        { "sec-fetch-site": "cross-site" },
+        ["storefront", "stores", "abc", "cart"],
+      ],
     ] as const) {
       const res = await handleBackendProxy(onShop(headers), "abc", [...segs]);
       expect(res.status).toBe(404);
@@ -101,7 +138,9 @@ describe("handleBackendProxy — lockdown", () => {
   it("lets an old-Safari GET through (no Sec-Fetch-Site, no Origin)", async () => {
     const res = await handleBackendProxy(onShop({}), "abc", [...CART]);
     expect(res.status).toBe(200);
-    expect(upstreamUrls).toEqual(["http://api.test/storefront/stores/abc/cart"]);
+    expect(upstreamUrls).toEqual([
+      "http://api.test/storefront/stores/abc/cart",
+    ]);
   });
 
   it("404s a POST with neither Sec-Fetch-Site nor Origin", async () => {
@@ -334,18 +373,42 @@ describe("handleBackendProxy — X-Store-Preview", () => {
     expect(upstream[0]!.get("x-ecomweb-store-preview-token")).toBeNull();
   });
 
-  // Root /api/* (the single-store proxy) is outside the middleware's matcher,
+  it("sends a preview host's token at the root of a multi-store site", async () => {
+    vi.stubEnv("NEXT_PUBLIC_ECOMWEB_MODE", "multi");
+    resetPublicConfigForTests();
+    try {
+      await handleBackendProxy(
+        new NextRequest("https://p-x3hm7wca.ecomsite.app/api/backend/cart", {
+          headers: {
+            "sec-fetch-site": "same-origin",
+            "x-ecomweb-store-preview-token": "sp.tok",
+          },
+        }),
+        "abc",
+        ["cart"]
+      );
+    } finally {
+      vi.unstubAllEnvs();
+      resetPublicConfigForTests();
+    }
+    expect(sentPreview()).toBe("sp.tok");
+  });
+
+  // A single-store site's root /api/* may be outside the middleware's matcher,
   // so nothing stripped a client's copy of the internal header there.
-  it("trusts only the cookie at the root /api/backend", async () => {
+  it("trusts only the cookie at a single store's root /api/backend", async () => {
     const atRoot = (cookie?: string) =>
-      new NextRequest("http://shop.test/api/backend/storefront/stores/abc/cart", {
-        headers: {
-          "sec-fetch-site": "same-origin",
-          "x-ecomweb-store-preview-token": "forged",
-          "x-store-preview": "forged",
-          ...(cookie ? { cookie } : {}),
-        },
-      });
+      new NextRequest(
+        "http://shop.test/api/backend/storefront/stores/abc/cart",
+        {
+          headers: {
+            "sec-fetch-site": "same-origin",
+            "x-ecomweb-store-preview-token": "forged",
+            "x-store-preview": "forged",
+            ...(cookie ? { cookie } : {}),
+          },
+        }
+      );
 
     await handleBackendProxy(atRoot(), "abc", CART);
     expect(upstream).toHaveLength(1);

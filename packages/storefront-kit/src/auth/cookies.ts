@@ -48,14 +48,15 @@ export function refreshCookieName(storeRef: string, path: string): string {
  * path-based host (`<origin>/store/<ref>/…`).
  *
  * It exists because the cookie `path` has to match the URL space the *browser*
- * is in, and the auth route handler cannot tell the two apart on its own: the
- * client calls `/store/<ref>/api/auth/*` in both cases (`lib/auth/context.tsx`).
+ * is in, and the auth route handler cannot tell the two apart on its own: a
+ * store host's client normally calls `/api/auth/*`, but `/store/<ref>/api/auth/*`
+ * answers there too.
  * The middleware is the only place that resolves Host → store.
  *
  * Always overwritten by the middleware, so a browser-supplied value cannot
- * survive on any path the middleware matches. On the paths it does not match
- * (root `/api/*`, which is reachable only on a custom domain) the value is
- * absent and the fallback is the unscoped path — the pre-existing behaviour.
+ * survive on any path the middleware matches. On a path it does not match
+ * (a single-store site's `/api/*`) the value is absent and the fallback is
+ * the unscoped path.
  */
 export const HOST_MAPPED_HEADER = "x-ecomweb-host-mapped";
 

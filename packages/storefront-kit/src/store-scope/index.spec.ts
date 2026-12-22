@@ -1,4 +1,4 @@
-import { beforeEach, describe, it, expect, vi } from "vitest";
+import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import { resolveStoreRef, storeApiPath, storePath } from "./";
 import { authCookiePath } from "../auth/cookies";
 import { resetPublicConfigForTests } from "../config/public";
@@ -27,6 +27,27 @@ describe("store-scope (multi)", () => {
       "/store/s1/api/auth/session"
     );
     expect(storeApiPath("s1", "/backend")).toBe("/store/s1/api/backend");
+  });
+
+  describe("API paths in the browser", () => {
+    const at = (host: string) =>
+      vi.stubGlobal("window", { location: { host } });
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it("leave the ref out on a store's own host", () => {
+      at("shop.test");
+      expect(storeApiPath("s1", "backend")).toBe("/api/backend");
+      expect(storeApiPath("s1", "auth/session")).toBe("/api/auth/session");
+      at("mylocalhostshop.com");
+      expect(storeApiPath("s1", "backend")).toBe("/api/backend");
+    });
+
+    it("keep it on localhost, where only the path names the store", () => {
+      at("localhost:3002");
+      expect(storeApiPath("s1", "backend")).toBe("/store/s1/api/backend");
+    });
   });
 
   it("encodes URL-unsafe refs exactly as the cookie path does", () => {
