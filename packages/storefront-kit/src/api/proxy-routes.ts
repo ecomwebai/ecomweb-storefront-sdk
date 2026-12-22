@@ -2,8 +2,10 @@
  * The storefront routes that go through the same-origin store proxy.
  *
  * A route in this list goes through the proxy, which attaches the storefront
- * secret key server-side. A public API route may stay listed (a secret key
- * also works on public routes). A private route missing here is broken in the
+ * secret key server-side. That includes the public catalog and content reads:
+ * in the browser, the direct API client sends every read listed here to the
+ * proxy (`browserProxyBaseFor`), so a shopper's browser never calls the API's
+ * own host. A private route missing here is broken in the
  * browser and refused by the proxy. This is the single list to edit; it must
  * agree with the API's route table (`@StorefrontAccess` classification).
  *
@@ -21,9 +23,10 @@ export interface ProxiedRoute {
   path: string;
   /**
    * `private`: needs the secret key. `shopper-read`: a public route that
-   * reads the shopper's session when a bearer is present.
+   * reads the shopper's session when a bearer is present. `public`: a public
+   * route that never uses the session, so the proxy forwards it without one.
    */
-  access: "private" | "shopper-read";
+  access: "private" | "shopper-read" | "public";
 }
 
 const GUEST = "storefront/stores/:storeRef";
@@ -40,6 +43,18 @@ const shopperRead = (path: string): ProxiedRoute => ({
   path,
   access: "shopper-read",
 });
+const pub = (path: string): ProxiedRoute => ({
+  method: "GET",
+  path,
+  access: "public",
+});
+
+/**
+ * Sent by the direct client's proxied reads: forward this without the
+ * shopper's session, as the direct call was. Without it, a stale session
+ * cookie could turn a public read into a 401.
+ */
+export const ANONYMOUS_READ_HEADER = "x-ecomweb-anonymous-read";
 
 export const PROXIED_STOREFRONT_ROUTES: readonly ProxiedRoute[] = [
   // Guest cart
@@ -90,6 +105,31 @@ export const PROXIED_STOREFRONT_ROUTES: readonly ProxiedRoute[] = [
   priv("PATCH", `${TENANT}/address/:addressId/set-default`),
   // Web vitals
   priv("POST", `${GUEST}/web-vitals`),
+  // Public catalog and content reads. Left out: the lookup by domain (it names
+  // no store), sitemap data and theme preview, which only servers read.
+  pub(GUEST),
+  pub(`${GUEST}/products/slug/:slug`),
+  pub(`${GUEST}/products/:id`),
+  pub(`${GUEST}/products/:productId/reviews`),
+  pub(`${GUEST}/collections`),
+  pub(`${GUEST}/collections/slug/:slug`),
+  pub(`${GUEST}/collections/slug/:slug/products`),
+  pub(`${GUEST}/search/catalog`),
+  pub(`${GUEST}/search/catalog/autocomplete`),
+  pub(`${GUEST}/search/blog`),
+  pub(`${GUEST}/blog/posts`),
+  pub(`${GUEST}/blog/posts/slug/:slug`),
+  pub(`${GUEST}/blog/categories`),
+  pub(`${GUEST}/blog/tags`),
+  pub(`${GUEST}/content-pages`),
+  pub(`${GUEST}/content-pages/:slug`),
+  pub(`${GUEST}/menus/ref/:ref`),
+  pub(`${GUEST}/menus/:id`),
+  pub(`${GUEST}/banners`),
+  pub(`${GUEST}/payment-methods`),
+  pub(`${GUEST}/promotions/suggestions`),
+  pub(`${GUEST}/shipping/locations`),
+  pub(`${GUEST}/url-redirects/lookup`),
 ];
 
 const PARSED = PROXIED_STOREFRONT_ROUTES.map(route => ({
@@ -173,15 +213,31 @@ function decodeSegment(segment: string): string {
   }
 }
 
+function segmentsOf(url: string): string[] {
+  const path = url.split("?")[0]!.split("#")[0]!;
+  return path.split("/").filter(Boolean).map(decodeSegment);
+}
+
+/**
+ * The store whose proxy should carry this read, or null when it is not a
+ * listed public read. Strict, like the proxy itself: a path the proxy would
+ * refuse is not sent there.
+ */
+export function proxiedReadStoreRef(
+  method: string,
+  url: string
+): string | null {
+  const match = matchSegments(method, segmentsOf(url), true);
+  return match && match.route.access !== "private" ? match.storeRef : null;
+}
+
 /** The private entry a request URL (path with optional query) matches. */
 export function findPrivateStorefrontRoute(
   method: string,
   url: string
 ): ProxiedRoute | null {
-  const path = url.split("?")[0]!.split("#")[0]!;
-  const segments = path.split("/").filter(Boolean).map(decodeSegment);
   // Lenient on purpose: this only refuses, it never forwards.
-  const match = matchSegments(method, segments, false);
+  const match = matchSegments(method, segmentsOf(url), false);
   return match && match.route.access === "private" ? match.route : null;
 }
 

@@ -39,10 +39,10 @@ export const sdk: EcomwebSdk = createEcomwebSdk({
 const storeSdks = new Map<string, EcomwebServerSdk>();
 
 /**
- * SDK bound to one store, for the browser. Public calls go straight to the
- * API with the publishable key; every private call (cart, orders, payments,
- * customers, addresses, shopper-side blog, review and metaobject calls, rate
- * calculation, promotion validation) goes to the same-origin proxy at
+ * SDK bound to one store, for the browser. Every call goes to the same-origin
+ * proxy: public reads without the shopper's session, and private calls (cart,
+ * orders, payments, customers, addresses, shopper-side blog, review and
+ * metaobject calls, rate calculation, promotion validation) with it. It is at
  * `/store/<ref>/api/backend` (`/api/backend` on a single-store site), which
  * adds the storefront secret key and turns the httpOnly session cookie into a
  * bearer token. The secret key never reaches the browser.

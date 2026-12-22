@@ -337,14 +337,18 @@ describe("ApiClient — private routes", () => {
 
   it("refuses with every verb, and still allows public reads", async () => {
     const direct = build("http://api.test", true);
-    expect(await direct.get("/storefront/stores/a/cart")).toMatchObject(refusal);
-    expect(await direct.put("/storefront/stores/a/cart/items/1", {})).toMatchObject(
+    expect(await direct.get("/storefront/stores/a/cart")).toMatchObject(
       refusal
     );
     expect(
+      await direct.put("/storefront/stores/a/cart/items/1", {})
+    ).toMatchObject(refusal);
+    expect(
       await direct.patch("/storefront/stores/a/customers/address/1", {})
     ).toMatchObject(refusal);
-    expect(await direct.delete("/storefront/stores/a/cart")).toMatchObject(refusal);
+    expect(await direct.delete("/storefront/stores/a/cart")).toMatchObject(
+      refusal
+    );
     expect(calls).toHaveLength(0);
     await direct.get("/storefront/stores/a/products/1");
     expect(calls).toHaveLength(1);
@@ -367,6 +371,63 @@ describe("ApiClient — private routes", () => {
   });
 });
 
+describe("ApiClient — public reads in the browser", () => {
+  let calls: InternalAxiosRequestConfig[];
+  const build = (baseUrl = "http://api.test") => {
+    const c = new ApiClient(baseUrl);
+    c.getAxiosInstance().defaults.adapter = async config => {
+      calls.push(config);
+      return { data: {}, status: 200, statusText: "OK", headers: {}, config };
+    };
+    return c;
+  };
+
+  beforeEach(() => {
+    calls = [];
+    nextHeaders.cookies.mockReset().mockResolvedValue(jar({}));
+    nextHeaders.headers.mockReset().mockResolvedValue(new Headers());
+    vi.stubGlobal("window", {
+      location: { href: "http://shop.test/p", pathname: "/p" },
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("go to the store's proxy, with no key and marked anonymous", async () => {
+    await build().get("/storefront/stores/a/search/catalog?q=*&page=1");
+    expect(calls[0]!.baseURL).toMatch(/\/api\/backend$/);
+    expect(calls[0]!.baseURL).not.toContain("api.test");
+    expect(calls[0]!.url).toBe(
+      "/storefront/stores/a/search/catalog?q=*&page=1"
+    );
+    expect(calls[0]!.headers.get("x-storefront-api-key")).toBeFalsy();
+    expect(calls[0]!.headers.get("x-ecomweb-anonymous-read")).toBe("1");
+  });
+
+  it("stay direct for an unlisted route, another host or the caller's own key", async () => {
+    await build().get("/storefront/stores/domain/shop.example.com");
+    await build("http://other.test").get("/storefront/stores/a/collections");
+    await build().get("/storefront/stores/a/collections", {
+      headers: { "x-storefront-api-key": "pk_mine" },
+    });
+    expect(calls.map(c => c.baseURL)).toEqual([
+      "http://api.test",
+      "http://other.test",
+      "http://api.test",
+    ]);
+    expect(calls[2]!.headers.get("x-storefront-api-key")).toBe("pk_mine");
+  });
+
+  it("still go straight to the API on the server", async () => {
+    vi.unstubAllGlobals();
+    await build().get("/storefront/stores/a/search/catalog");
+    expect(calls[0]!.baseURL).toBe("http://api.test");
+    expect(calls[0]!.headers.get("x-ecomweb-anonymous-read")).toBeFalsy();
+  });
+});
+
 describe("ApiClient — response headers", () => {
   beforeEach(() => {
     nextHeaders.cookies.mockReset().mockResolvedValue(jar({}));
@@ -383,7 +444,9 @@ describe("ApiClient — response headers", () => {
       config,
     });
 
-    const res = await client.get<any[]>("/storefront/stores/s/blog/posts/1/comments");
+    const res = await client.get<any[]>(
+      "/storefront/stores/s/blog/posts/1/comments"
+    );
 
     expect(res.success).toBe(true);
     expect(res.headers?.["x-total-count"]).toBe("250");

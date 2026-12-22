@@ -81,9 +81,9 @@ describe("handleBackendProxy — lockdown", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it("404s public catalog paths, traversal and cross-site callers", async () => {
+  it("404s unlisted paths, traversal and cross-site callers", async () => {
     for (const [headers, segs] of [
-      [SAME_ORIGIN, ["storefront", "stores", "abc", "products", "slug", "x"]],
+      [SAME_ORIGIN, ["storefront", "stores", "abc", "sitemap-data"]],
       [SAME_ORIGIN, ["storefront", "stores", "abc", "..", "cart"]],
       [{ "sec-fetch-site": "same-site" }, ["storefront", "stores", "abc", "cart"]],
       [{ "sec-fetch-site": "cross-site" }, ["storefront", "stores", "abc", "cart"]],

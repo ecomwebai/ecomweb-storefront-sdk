@@ -3,13 +3,14 @@ import {
   isPrivateStorefrontPath,
   matchProxiedRoute,
   PROXIED_STOREFRONT_ROUTES,
+  proxiedReadStoreRef,
 } from "./proxy-routes";
 
 describe("PROXIED_STOREFRONT_ROUTES", () => {
   it("lists no public/ route and puts every route under storefront/stores/:storeRef", () => {
     for (const r of PROXIED_STOREFRONT_ROUTES) {
       expect(r.path.startsWith("public/"), r.path).toBe(false);
-      expect(r.path.startsWith("storefront/stores/:storeRef/"), r.path).toBe(
+      expect(`${r.path}/`.startsWith("storefront/stores/:storeRef/"), r.path).toBe(
         true
       );
     }
@@ -33,16 +34,17 @@ describe("PROXIED_STOREFRONT_ROUTES", () => {
     ).toBe("a");
   });
 
-  it("refuses public catalog reads, unknown paths, wrong methods and extra segments", () => {
+  it("refuses server-only reads, unknown paths, wrong methods and extra segments", () => {
     expect(
       matchProxiedRoute("GET", [
         "storefront",
         "stores",
         "a",
-        "products",
-        "slug",
-        "x",
+        "sitemap-data",
       ])
+    ).toBeNull();
+    expect(
+      matchProxiedRoute("GET", ["storefront", "stores", "domain", "shop.test"])
     ).toBeNull();
     expect(
       matchProxiedRoute("GET", [
@@ -141,6 +143,27 @@ describe("PROXIED_STOREFRONT_ROUTES", () => {
         "comments",
       ])?.route.access
     ).toBe("shopper-read");
+  });
+});
+
+describe("proxiedReadStoreRef", () => {
+  it("names the store of a public read", () => {
+    for (const path of [
+      "",
+      "/search/catalog?collection=products&q=*&sort_by=updated_at%3Adesc",
+      "/products/slug/gi%C3%A0y-ch%E1%BA%A1y",
+      "/blog/posts/1/comments",
+    ]) {
+      expect(proxiedReadStoreRef("get", `/storefront/stores/a${path}`), path).toBe(
+        "a"
+      );
+    }
+  });
+
+  it("is null for private routes, writes, and paths the proxy refuses", () => {
+    expect(proxiedReadStoreRef("GET", "/storefront/stores/a/cart")).toBeNull();
+    expect(proxiedReadStoreRef("POST", "/storefront/stores/a/collections")).toBeNull();
+    expect(proxiedReadStoreRef("GET", "/storefront/stores/a/products/a%2Fb")).toBeNull();
   });
 });
 

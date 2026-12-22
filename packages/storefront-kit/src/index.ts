@@ -174,3 +174,5 @@ export {
   STORE_COMING_SOON_REDIRECT_PATH,
 } from "./stores/store-coming-soon";
 export { applyConsoleFilter, getLogLevel, shouldLog } from "./logging";
+export { WebVitalsReporter } from "./analytics/web-vitals-reporter";
+export type { WebVitalsReporterProps } from "./analytics/web-vitals-reporter";

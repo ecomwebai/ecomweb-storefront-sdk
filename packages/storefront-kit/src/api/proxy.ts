@@ -12,21 +12,29 @@ import {
   FORWARDER_SECRET_HEADER,
   forwardingHeaders,
 } from "../auth/client-ip";
-import { backendBaseUrl, createAuthApi, storefrontSecretKey } from "../auth/sdk";
+import {
+  backendBaseUrl,
+  createAuthApi,
+  storefrontSecretKey,
+} from "../auth/sdk";
 import { multiTenantStorePath } from "../store-scope";
 import {
+  firstLivePreviewToken,
   STORE_PREVIEW_HEADER,
   STORE_PREVIEW_TOKEN_HEADER,
   storePreviewTokenFrom,
 } from "../stores/store-preview-cookie";
 import { isSameOriginRequest, proxyNotFound } from "./proxy-guard";
-import { matchProxiedRoute } from "./proxy-routes";
+import {
+  ANONYMOUS_READ_HEADER,
+  matchProxiedRoute,
+  type ProxiedRoute,
+} from "./proxy-routes";
 
 /**
- * Same-origin server proxy for every private storefront call the browser
- * makes, guest calls included (cart, checkout, orders, payments, review
- * invitations, account), plus the public reads that need the shopper's
- * session.
+ * Same-origin server proxy for every storefront call the browser makes: the
+ * private ones, guest calls included (cart, checkout, orders, payments, review
+ * invitations, account), and the public catalog and content reads.
  *
  * The browser holds only the publishable key, and session tokens live in
  * httpOnly, store-scoped cookies (`lib/auth/cookies.ts`) that browser JS
@@ -65,8 +73,11 @@ import { matchProxiedRoute } from "./proxy-routes";
  *   var; a browser-supplied one must never pass through, least of all when
  *   the var is unset here and nothing would overwrite it;
  * - `x-store-preview` and the middleware's internal store preview token
- *   header, because the token sent upstream comes only from this request's
- *   cookie or the middleware's stamp (`storePreviewTokenFor` below).
+ *   header, because the token sent upstream comes from this request's cookie
+ *   or the middleware's stamp (`storePreviewTokenFor` below). Only a public
+ *   read falls back to the browser's own `x-store-preview`
+ *   (`previewTokenForRead`);
+ * - the anonymous-read marker, which is for this proxy only.
  */
 const BLOCKED_REQUEST_HEADERS = new Set([
   "connection",
@@ -90,6 +101,7 @@ const BLOCKED_REQUEST_HEADERS = new Set([
   FORWARDER_SECRET_HEADER,
   STORE_PREVIEW_HEADER,
   STORE_PREVIEW_TOKEN_HEADER,
+  ANONYMOUS_READ_HEADER,
 ]);
 
 const METHODS_WITH_BODY = new Set(["POST", "PUT", "PATCH", "DELETE"]);
@@ -186,9 +198,26 @@ export function storePreviewTokenFor(
   );
 }
 
+/**
+ * The preview token for a public read: as above, else the one the browser
+ * sent. A preview host on a single-store site has only that one, because its
+ * proxy is outside the middleware's matcher. Accepting it grants nothing: the
+ * API checks the token's signature and store, and takes it from any caller.
+ */
+function previewTokenForRead(
+  request: NextRequest,
+  storeRef: string
+): string | null {
+  return firstLivePreviewToken(
+    storePreviewTokenFor(request, storeRef),
+    request.headers.get(STORE_PREVIEW_HEADER)
+  );
+}
+
 function forwardedHeaders(
   request: NextRequest,
   storeRef: string,
+  access: ProxiedRoute["access"],
   accessToken?: string
 ) {
   const headers = new Headers();
@@ -209,7 +238,10 @@ function forwardedHeaders(
   }
 
   // Set only after the blocklist has dropped whatever the browser sent.
-  const previewToken = storePreviewTokenFor(request, storeRef);
+  const previewToken =
+    access === "private"
+      ? storePreviewTokenFor(request, storeRef)
+      : previewTokenForRead(request, storeRef);
   if (previewToken) headers.set(STORE_PREVIEW_HEADER, previewToken);
 
   if (accessToken) headers.set("authorization", `Bearer ${accessToken}`);
@@ -220,19 +252,27 @@ function forwardedHeaders(
 interface UpstreamResult {
   status: number;
   body: string;
-  contentType: string | null;
+  headers: Headers;
 }
+
+/** The upstream response headers every answer passes on. */
+const PASSED_RESPONSE_HEADERS = [
+  "content-type",
+  "x-total-count",
+  "retry-after",
+];
 
 async function callUpstream(
   request: NextRequest,
   storeRef: string,
   target: URL,
   body: string | undefined,
+  access: ProxiedRoute["access"],
   accessToken?: string
 ): Promise<UpstreamResult> {
   const response = await fetch(target, {
     method: request.method,
-    headers: forwardedHeaders(request, storeRef, accessToken),
+    headers: forwardedHeaders(request, storeRef, access, accessToken),
     body,
     cache: "no-store",
     redirect: "manual",
@@ -241,21 +281,35 @@ async function callUpstream(
   return {
     status: response.status,
     body: await response.text(),
-    contentType: response.headers.get("content-type"),
+    headers: response.headers,
   };
 }
 
 /**
  * Passes the backend's status and body through untouched — callers read
  * `{ code, message }` off the body, so rewriting it would break their error
- * handling.
+ * handling. Paging totals and `Retry-After` pass too. The API's cache lifetime
+ * passes on public reads only, and as `private`: the browser may keep the
+ * answer, a CDN in front of the storefront may not.
  */
-function respond(result: UpstreamResult): NextResponse {
+function respond(
+  result: UpstreamResult,
+  access: ProxiedRoute["access"]
+): NextResponse {
+  const headers = new Headers();
+  for (const name of PASSED_RESPONSE_HEADERS) {
+    const value = result.headers.get(name);
+    if (value) headers.set(name, value);
+  }
+  const maxAge = /(?:^|[\s,])max-age=(\d+)/i.exec(
+    result.headers.get("cache-control") ?? ""
+  )?.[1];
+  if (access === "public" && result.status === 200 && maxAge) {
+    headers.set("cache-control", `private, max-age=${maxAge}`);
+  }
   return new NextResponse(result.body || null, {
     status: result.status,
-    headers: result.contentType
-      ? { "content-type": result.contentType }
-      : undefined,
+    headers,
   });
 }
 
@@ -290,11 +344,17 @@ export async function handleBackendProxy(
     ? await request.text()
     : undefined;
 
-  const tokens = readAuthCookies(
-    request.cookies,
-    storeRef,
-    authCookiePathFor(request, storeRef)
-  );
+  const { access } = match.route;
+  const anonymous =
+    access === "public" ||
+    (access === "shopper-read" && request.headers.has(ANONYMOUS_READ_HEADER));
+  const tokens = anonymous
+    ? null
+    : readAuthCookies(
+        request.cookies,
+        storeRef,
+        authCookiePathFor(request, storeRef)
+      );
 
   let result: UpstreamResult;
 
@@ -304,6 +364,7 @@ export async function handleBackendProxy(
       storeRef,
       target,
       body || undefined,
+      access,
       tokens?.access_token
     );
   } catch {
@@ -312,7 +373,7 @@ export async function handleBackendProxy(
 
   // Anonymous callers and non-401 answers are done: public endpoints must keep
   // working through this proxy.
-  if (result.status !== 401 || !tokens) return respond(result);
+  if (result.status !== 401 || !tokens) return respond(result, access);
 
   // Exactly one refresh + retry. Never a loop.
   const refreshed = await createAuthApi(
@@ -338,7 +399,7 @@ export async function handleBackendProxy(
     !refreshed.data?.access_token ||
     !refreshed.data.refresh_token
   ) {
-    return respond(result);
+    return respond(result, access);
   }
 
   let retry: UpstreamResult;
@@ -349,13 +410,14 @@ export async function handleBackendProxy(
       storeRef,
       target,
       body || undefined,
+      access,
       refreshed.data.access_token
     );
   } catch {
     return jsonError(502, "Upstream request failed", "PROXY_UPSTREAM_ERROR");
   }
 
-  const response = respond(retry);
+  const response = respond(retry, access);
 
   writeAuthCookies(
     response,

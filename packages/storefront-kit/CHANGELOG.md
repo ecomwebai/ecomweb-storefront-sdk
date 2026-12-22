@@ -1,5 +1,19 @@
 # @ecomweb/storefront-kit
 
+## 0.20.0
+
+### Minor Changes
+
+- a896c8a: Browser calls no longer go to the API's own host. `sdk`, `publicApiClient` and the public calls of `createStoreSdk` now send catalog and content reads through your site's `/api/backend` route, as cart and checkout calls already did. Server-side calls are unchanged. The route must exist and `ECOMWEB_SECRET_KEY` must be set, which private calls already require.
+
+  New `WebVitalsReporter` component. If your project has its own `components/web-vitals-reporter.tsx`, delete it and import the component from `@ecomweb/storefront-kit`: older copies post to the API directly and get a 403.
+
+  Your server now reuses the store's configuration, its menus and redirect lookups for 30 seconds in production, so a page view makes far fewer API requests. A merchant's change to one of these can take up to 30 seconds to show. Previews always read the latest.
+
+### Patch Changes
+
+- @ecomweb/sdk@0.20.0
+
 ## 0.19.0
 
 ### Minor Changes

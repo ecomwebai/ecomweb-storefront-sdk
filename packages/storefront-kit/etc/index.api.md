@@ -965,6 +965,17 @@ export function useWards(storeRef: string, provinceCode: string | undefined): {
 export function validatePasswordAgainstPolicy(password: string, policy: PasswordPolicy): string | null;
 
 // @public
+export function WebVitalsReporter(input: WebVitalsReporterProps): null;
+
+// @public
+export interface WebVitalsReporterProps {
+    batchSize?: number;
+    flushInterval?: number;
+    sampleRate?: number;
+    storeRef: string;
+}
+
+// @public
 export function withSuspendedStoreMetadataFallback(fn: () => Promise<Metadata>): Promise<Metadata>;
 
 // Warnings were encountered during analysis:
@@ -973,7 +984,7 @@ export function withSuspendedStoreMetadataFallback(fn: () => Promise<Metadata>):
 // dist/index.d.ts:253:5 - (ae-forgotten-export) The symbol "PaymentMethod" needs to be exported by the entry point index.d.ts
 // dist/index.d.ts:257:9 - (ae-forgotten-export) The symbol "_ecomweb_sdk" needs to be exported by the entry point index.d.ts
 // dist/index.d.ts:413:5 - (ae-forgotten-export) The symbol "OrderWithItems" needs to be exported by the entry point index.d.ts
-// dist/index.d.ts:902:5 - (ae-forgotten-export) The symbol "OrderStatus" needs to be exported by the entry point index.d.ts
+// dist/index.d.ts:904:5 - (ae-forgotten-export) The symbol "OrderStatus" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 

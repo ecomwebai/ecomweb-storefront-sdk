@@ -3,6 +3,7 @@ import axios, {
   AxiosRequestConfig,
   AxiosResponse,
   AxiosError,
+  InternalAxiosRequestConfig,
 } from "axios";
 import { ApiResponse, AuthenticatedApiClient } from "../interfaces";
 import {
@@ -24,8 +25,13 @@ import {
 } from "./store-preview-header";
 import { publicConfig } from "../config";
 import { storeApiPath } from "../store-scope";
-import { findPrivateStorefrontRoute } from "./proxy-routes";
+import {
+  ANONYMOUS_READ_HEADER,
+  findPrivateStorefrontRoute,
+  proxiedReadStoreRef,
+} from "./proxy-routes";
 import { serverApiHeaders } from "./server-headers";
+import { cachedServerRead } from "./server-read-cache";
 
 const DEFAULT_TIMEOUT = 10000; // 10 seconds
 
@@ -72,6 +78,22 @@ function targetsOwnApi(config: AxiosRequestConfig): boolean {
   );
 }
 
+/**
+ * In the browser, the store proxy that carries a public read instead of the
+ * API's own host; null when the call goes out as is (on the server, a route
+ * the proxy does not list, another host, or a caller's own key).
+ */
+function browserProxyBaseFor(config: InternalAxiosRequestConfig) {
+  if (typeof window === "undefined" || !targetsOwnApi(config)) return null;
+  const key = config.headers.get("x-storefront-api-key");
+  if (key && key !== publicConfig().storefrontApiKey) return null;
+  const storeRef = proxiedReadStoreRef(
+    config.method ?? "get",
+    config.url ?? ""
+  );
+  return storeRef ? storeApiPath(storeRef, "backend") : null;
+}
+
 // Route patterns already reported, so a retry loop logs once.
 const reportedPrivateRoutes = new Set<string>();
 
@@ -109,7 +131,12 @@ class ApiClient implements AuthenticatedApiClient {
       async config => {
         // Ensure API key is always present (in case instance was created before env loaded)
         const platformApiKey = publicConfig().storefrontApiKey;
-        if (
+        const proxyBase = this.withApiKey ? browserProxyBaseFor(config) : null;
+        if (proxyBase) {
+          config.baseURL = proxyBase;
+          config.headers.delete("x-storefront-api-key");
+          config.headers.set(ANONYMOUS_READ_HEADER, "1");
+        } else if (
           this.withApiKey &&
           platformApiKey &&
           !config.headers["x-storefront-api-key"]
@@ -121,6 +148,7 @@ class ApiClient implements AuthenticatedApiClient {
         // IP (see serverApiHeaders). An explicit key from the caller wins.
         if (
           this.withApiKey &&
+          !proxyBase &&
           config.headers["x-storefront-api-key"] === platformApiKey &&
           targetsOwnApi(config)
         ) {
@@ -299,6 +327,22 @@ class ApiClient implements AuthenticatedApiClient {
   ): Promise<ApiResponse<T>> {
     const refused = this.refusePrivateRoute("GET", url);
     if (refused) return refused;
+    const baseURL = this.axiosInstance.defaults.baseURL ?? "";
+    if (!this.withApiKey || !targetsOwnApi({ baseURL, url }))
+      return this.fetchGet(url, config);
+    return cachedServerRead(
+      baseURL,
+      url,
+      config,
+      currentStorePreviewToken,
+      () => this.fetchGet<T>(url, config)
+    );
+  }
+
+  private async fetchGet<T>(
+    url: string,
+    config?: AxiosRequestConfig
+  ): Promise<ApiResponse<T>> {
     try {
       const response = await this.axiosInstance.get<T>(url, config);
       return this.handleResponse(response);
@@ -383,9 +427,10 @@ class ApiClient implements AuthenticatedApiClient {
 }
 
 /**
- * Direct, key-authenticated client for the backend's own origin. Public
- * endpoints only — it can never carry a session token (see the request
- * interceptor above).
+ * Key-authenticated client for the API's public endpoints; it never carries a
+ * session token (see the request interceptor above). On the server it calls
+ * the API directly. In the browser, the public store reads go through the
+ * store's same-origin proxy instead (`browserProxyBaseFor`).
  */
 export const publicApiClient = new ApiClient(publicConfig().apiUrl);
 
