@@ -1,5 +1,16 @@
 # @ecomweb/storefront-kit
 
+## 0.22.0
+
+### Minor Changes
+
+- 0707eb7: Image helpers understand the new image URLs, `https://cdn.ecomweb.app/store/<key>/...`, which no longer show the API host or your store's number. Upgrade before your store's images move to them: an older version shows the full-size originals instead of resized images. Existing image URLs keep working, and no code change is needed.
+
+### Patch Changes
+
+- Updated dependencies [0707eb7]
+  - @ecomweb/sdk@0.22.0
+
 ## 0.21.0
 
 ### Minor Changes

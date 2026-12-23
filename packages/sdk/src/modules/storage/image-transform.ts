@@ -124,7 +124,7 @@ export function parseStorageUrl(
 ): { bucket: string; path: string } | null {
   try {
     const { pathname } = new URL(url);
-    const prefix = [OBJECT_PREFIX, RENDER_PREFIX].find((p) =>
+    const prefix = [OBJECT_PREFIX, RENDER_PREFIX].find(p =>
       pathname.includes(p)
     );
     if (!prefix) return null;
@@ -139,6 +139,31 @@ export function parseStorageUrl(
   }
 }
 
+/** A stored file's CDN URL: `<cdn>/store/<asset key>/<path>`. */
+const CDN_PATH = /^\/store\/[a-z0-9]{20}\/./;
+
+/**
+ * Applies `opts` to a CDN URL, keeping its host: unlike the older form, the
+ * host in it is always the one that serves it. Null when `url` is not one.
+ */
+function resolveCdnUrl(
+  url: string,
+  opts?: ImageTransformOptions,
+  resize = true
+): string | null {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return null;
+  }
+  if (!CDN_PATH.test(parsed.pathname)) return null;
+  const query = resize
+    ? buildTransformQuery({ resize: "cover", quality: 80, ...opts })
+    : "";
+  return `${parsed.origin}${parsed.pathname}${query}`;
+}
+
 /**
  * Rewrite a storage object URL to the render endpoint, rebuilding it against
  * `baseUrl` (defaulting to the configured asset origin). Returns the URL
@@ -150,6 +175,8 @@ export function fromObjectPublicUrlToRender(
   opts?: ImageTransformOptions,
   baseUrl: string = assetBaseUrl()
 ): string | null {
+  const cdnUrl = resolveCdnUrl(publicUrl, opts);
+  if (cdnUrl) return cdnUrl;
   const parsed = parseStorageUrl(publicUrl);
   if (!parsed || !baseUrl) return null;
   return toRenderUrl(baseUrl, parsed.bucket, parsed.path, opts);
@@ -160,6 +187,7 @@ export function fromObjectPublicUrlToRender(
  * a URL served by the configured asset origin.
  *
  * - A full http(s) URL that is not a storage URL is returned as-is.
+ * - A CDN URL (`/store/<asset key>/...`) keeps its host and gets the resize.
  * - A storage URL is rebuilt against `baseUrl`, ignoring its stored host.
  * - A bare object path is resolved within `bucket`.
  */
@@ -177,6 +205,12 @@ export function resolveAssetUrl(
       : toObjectUrl(baseUrl, b, p);
 
   if (/^https?:\/\//i.test(imagePathOrUrl)) {
+    const cdnUrl = resolveCdnUrl(
+      imagePathOrUrl,
+      opts,
+      transformationsEnabled()
+    );
+    if (cdnUrl) return cdnUrl;
     const parsed = parseStorageUrl(imagePathOrUrl);
     if (!parsed) return imagePathOrUrl;
     return baseUrl ? build(parsed.bucket, parsed.path) : imagePathOrUrl;

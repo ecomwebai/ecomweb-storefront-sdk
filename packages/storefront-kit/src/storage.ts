@@ -8,7 +8,9 @@
 //
 // Everything is built against NEXT_PUBLIC_ASSET_BASE_URL, which points at our
 // own API (e.g. https://apibase.ecomweb.app). The path shapes below are the
-// ones the API serves and the ones already stored in the database.
+// ones the API serves and the ones already stored in the database. Newer URLs
+// have the CDN form, `https://cdn.ecomweb.app/store/<asset key>/...`; those are
+// used as they are, with the resize added.
 //
 // Crucially, a stored URL's ORIGIN is ignored and rebuilt. Rows written before
 // the storage migration carry whatever host was configured at the time —
@@ -69,12 +71,10 @@ function buildTransformQuery(opts?: ImageTransformOptions): string {
  * Pull bucket + object path out of a storage URL, whatever host it names.
  * Accepts both the object and render path shapes.
  */
-function parseStorageUrl(
-  url: string
-): { bucket: string; path: string } | null {
+function parseStorageUrl(url: string): { bucket: string; path: string } | null {
   try {
     const { pathname } = new URL(url);
-    const prefix = [OBJECT_PREFIX, RENDER_PREFIX].find((p) =>
+    const prefix = [OBJECT_PREFIX, RENDER_PREFIX].find(p =>
       pathname.includes(p)
     );
     if (!prefix) return null;
@@ -87,6 +87,30 @@ function parseStorageUrl(
   } catch {
     return null;
   }
+}
+
+/** A stored file's CDN URL: `<cdn>/store/<asset key>/<path>`. */
+const CDN_PATH = /^\/store\/[a-z0-9]{20}\/./;
+
+/**
+ * Applies `opts` to a CDN URL, keeping its host: unlike the older form, the
+ * host in it is always the one that serves it. Null when `url` is not one.
+ */
+function resolveCdnUrl(
+  url: string,
+  opts?: ImageTransformOptions
+): string | null {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return null;
+  }
+  if (!CDN_PATH.test(parsed.pathname)) return null;
+  const query = transformationsEnabled()
+    ? buildTransformQuery({ resize: "cover", quality: 80, ...opts })
+    : "";
+  return `${parsed.origin}${parsed.pathname}${query}`;
 }
 
 function buildAssetUrl(
@@ -107,7 +131,11 @@ function buildAssetUrl(
   const normalizedPath = path.replace(/^\//, "");
 
   if (transformationsEnabled()) {
-    const query = buildTransformQuery({ resize: "cover", quality: 80, ...opts });
+    const query = buildTransformQuery({
+      resize: "cover",
+      quality: 80,
+      ...opts,
+    });
     return `${base}${RENDER_PREFIX}${bucket}/${normalizedPath}${query}`;
   }
 
@@ -119,6 +147,7 @@ function buildAssetUrl(
  * URL, applying transformation params when enabled.
  *
  * - A full http(s) URL that is not a storage URL is returned as-is.
+ * - A CDN URL (`/store/<asset key>/...`) keeps its host and gets the resize.
  * - A storage URL is rebuilt against the configured base, ignoring its host.
  * - A bare object path is resolved within `defaultBucket`.
  */
@@ -130,6 +159,8 @@ export function resolveTransformedImageUrl(
   if (!imagePathOrUrl) return null;
 
   if (/^https?:\/\//i.test(imagePathOrUrl)) {
+    const cdnUrl = resolveCdnUrl(imagePathOrUrl, opts);
+    if (cdnUrl) return cdnUrl;
     const parsed = parseStorageUrl(imagePathOrUrl);
     if (!parsed) return imagePathOrUrl;
     return buildAssetUrl(parsed.bucket, parsed.path, opts) ?? imagePathOrUrl;
@@ -144,9 +175,7 @@ export function resolveTransformedImageUrl(
 }
 
 /** Object URL without any transformation. */
-function resolveObjectUrl(
-  imagePath: string | null | undefined
-): string | null {
+function resolveObjectUrl(imagePath: string | null | undefined): string | null {
   if (!imagePath) return null;
 
   if (imagePath.startsWith("http://") || imagePath.startsWith("https://")) {
