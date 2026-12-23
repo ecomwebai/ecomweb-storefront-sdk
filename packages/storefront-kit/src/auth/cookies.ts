@@ -189,6 +189,70 @@ export function clearOAuthNonceCookie(
   });
 }
 
+/** What a trip to the hosted login page has to remember. */
+export interface LoginAttempt {
+  /** Must come back with the code, or this browser did not start the trip. */
+  state: string;
+  /** The PKCE verifier: the API gives no session for the code without it. */
+  verifier: string;
+  /** Where to go once signed in, a path on this store. */
+  next: string;
+}
+
+/**
+ * Binds a trip to the hosted login page to the browser that started it, for
+ * the reason the OAuth nonce above exists: the callback has to accept a
+ * cross-site GET.
+ */
+export function loginAttemptCookieName(storeRef: string, path: string): string {
+  return hostOnlyCookieName(`ecomweb_sf_${storeRef}_login`, path);
+}
+
+/** The API's lifetime of a login request. */
+const LOGIN_ATTEMPT_MAX_AGE_SECONDS = 1800;
+
+export function writeLoginAttemptCookie(
+  response: NextResponse,
+  storeRef: string,
+  attempt: LoginAttempt,
+  path: string
+): void {
+  response.cookies.set(
+    loginAttemptCookieName(storeRef, path),
+    JSON.stringify(attempt),
+    { ...baseOptions(), path, maxAge: LOGIN_ATTEMPT_MAX_AGE_SECONDS }
+  );
+}
+
+export function readLoginAttemptCookie(
+  jar: CookieReader,
+  storeRef: string,
+  path: string
+): LoginAttempt | null {
+  const raw = jar.get(loginAttemptCookieName(storeRef, path))?.value;
+  if (!raw) return null;
+  try {
+    const { state, verifier, next } = JSON.parse(raw) as Partial<LoginAttempt>;
+    return state && verifier && typeof next === "string"
+      ? { state, verifier, next }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+export function clearLoginAttemptCookie(
+  response: NextResponse,
+  storeRef: string,
+  path: string
+): void {
+  response.cookies.set(loginAttemptCookieName(storeRef, path), "", {
+    ...baseOptions(),
+    path,
+    maxAge: 0,
+  });
+}
+
 /**
  * Which mailed-link flow an email-proof binding belongs to. The API hands the
  * binding to the client that asked (register, change-email) and never mails

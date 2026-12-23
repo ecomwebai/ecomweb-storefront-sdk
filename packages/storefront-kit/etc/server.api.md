@@ -86,6 +86,11 @@ export function externalThemeRedirectFor(request: {
 } | null | undefined, previewOpen: boolean): string | null;
 
 // @public
+export function forwardedForHeader(headers: {
+    get(name: string): string | null;
+}): Record<string, string>;
+
+// @public
 export function getServerSdk(): Promise<EcomwebServerSdk>;
 
 // @public
@@ -128,9 +133,12 @@ export type RouteHandler = (req: NextRequest, ctx: RouteContext) => Promise<Resp
 // @public
 export function serverConfig(): ServerConfig;
 
+// @public
+export function usesHostedLogin(storeRef: string): Promise<boolean>;
+
 // Warnings were encountered during analysis:
 //
-// dist/server.d.ts:28:5 - (ae-forgotten-export) The symbol "Params" needs to be exported by the entry point server.d.ts
+// dist/server.d.ts:40:5 - (ae-forgotten-export) The symbol "Params" needs to be exported by the entry point server.d.ts
 
 // (No @packageDocumentation comment for this package)
 

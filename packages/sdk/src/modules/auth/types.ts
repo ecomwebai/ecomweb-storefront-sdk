@@ -53,6 +53,12 @@ export interface PasswordPolicy {
 }
 
 export interface PublicAuthConfig {
+  /**
+   * Shoppers sign in on the hosted EcomWeb login page: send them there with
+   * `createLoginRequest`. Of the methods below only `google_enabled` still
+   * applies. Absent on APIs that predate the page.
+   */
+  hosted_login?: boolean;
   password_enabled: boolean;
   google_enabled: boolean;
   otp_enabled: boolean;
@@ -62,6 +68,28 @@ export interface PublicAuthConfig {
 
 export interface GoogleAuthUrl {
   url: string;
+}
+
+/** Starts a sign-in on the hosted login page. See `createLoginRequest`. */
+export interface CreateLoginRequestPayload {
+  /** `<store>/api/auth/callback`, on one of the store's own hosts. */
+  return_url: string;
+  /** Random, kept in the browser that started; comes back with the code. */
+  state: string;
+  /** base64url SHA-256 of the `code_verifier` (PKCE S256). */
+  code_challenge: string;
+}
+
+export interface LoginRequest {
+  /** The login page's address for this sign-in. */
+  url: string;
+  /** Seconds the address stays usable. */
+  expires_in: number;
+}
+
+export interface ExchangeLoginCodePayload {
+  code: string;
+  code_verifier: string;
 }
 
 export interface RegisterPayload {
@@ -134,4 +162,8 @@ export type AuthErrorCode =
   | "AUTH_WEAK_PASSWORD"
   | "AUTH_RATE_LIMITED"
   | "AUTH_STORE_MISMATCH"
-  | "AUTH_EMAIL_TAKEN";
+  | "AUTH_EMAIL_TAKEN"
+  /** Shoppers sign in only on the hosted login page; this route is closed. */
+  | "AUTH_HOSTED_LOGIN_REQUIRED"
+  /** `return_url` is not on one of the store's hosts. */
+  | "AUTH_RETURN_URL_INVALID";

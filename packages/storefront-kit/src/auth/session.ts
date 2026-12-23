@@ -39,6 +39,27 @@ export const getServerIdentity = cache(
 );
 
 /**
+ * Whether this store's shoppers sign in on the hosted EcomWeb login page.
+ * Then `/login`, `/register` and `/forgot-password` should send the browser to
+ * `storeApiPath(storeRef, "auth/start")` instead of showing a form.
+ *
+ * `false` when the settings cannot be read, so a store keeps its own form
+ * rather than losing sign-in.
+ *
+ * @param storeRef - the store's ref
+ * @returns `true` when the hosted login page is on for the store
+ */
+export async function usesHostedLogin(storeRef: string): Promise<boolean> {
+  const requestHeaders = await headers();
+  const config = await createAuthApi(
+    storeRef,
+    clientIpFrom(requestHeaders),
+    storePreviewTokenFrom(await cookies(), { headers: requestHeaders })
+  ).getAuthConfig();
+  return config.success && config.data?.hosted_login === true;
+}
+
+/**
  * Whether the request carries a real, logged-in shopper session.
  *
  * An **anonymous** identity (the guest-cart session the backend issues) has a

@@ -201,7 +201,9 @@ export class AuthApi {
     changeEmail(access_token: string, payload: ChangeEmailPayload): Promise<ApiResponse<ChangeEmailResult>>;
     changePassword(access_token: string, payload: ChangePasswordPayload): Promise<ApiResponse<unknown>>;
     confirmEmailChange(token: string, binding?: string): Promise<ApiResponse<ChangedResult>>;
+    createLoginRequest(payload: CreateLoginRequestPayload): Promise<ApiResponse<LoginRequest>>;
     exchangeGoogleCode(code: string): Promise<ApiResponse<AuthResult>>;
+    exchangeLoginCode(payload: ExchangeLoginCodePayload): Promise<ApiResponse<AuthResult>>;
     forgotPassword(email: string): Promise<ApiResponse<SentResult>>;
     getAuthConfig(): Promise<ApiResponse<PublicAuthConfig>>;
     getGoogleUrl(redirect_to?: string): Promise<ApiResponse<GoogleAuthUrl>>;
@@ -221,7 +223,11 @@ export class AuthApi {
 // @public
 export type AuthErrorCode = "AUTH_INVALID_CREDENTIALS" | "AUTH_ACCOUNT_LOCKED"
 /** The merchant marked this customer inactive (403). */
-| "AUTH_ACCOUNT_DISABLED" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_METHOD_DISABLED" | "AUTH_TOKEN_INVALID" | "AUTH_TOKEN_EXPIRED" | "AUTH_SESSION_EXPIRED" | "AUTH_WEAK_PASSWORD" | "AUTH_RATE_LIMITED" | "AUTH_STORE_MISMATCH" | "AUTH_EMAIL_TAKEN";
+| "AUTH_ACCOUNT_DISABLED" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_METHOD_DISABLED" | "AUTH_TOKEN_INVALID" | "AUTH_TOKEN_EXPIRED" | "AUTH_SESSION_EXPIRED" | "AUTH_WEAK_PASSWORD" | "AUTH_RATE_LIMITED" | "AUTH_STORE_MISMATCH" | "AUTH_EMAIL_TAKEN"
+/** Shoppers sign in only on the hosted login page; this route is closed. */
+| "AUTH_HOSTED_LOGIN_REQUIRED"
+/** `return_url` is not on one of the store's hosts. */
+| "AUTH_RETURN_URL_INVALID";
 
 // @public (undocumented)
 export interface AuthIdentity {
@@ -1344,6 +1350,13 @@ export const createEmbeddedScriptSchema: z.ZodObject<{
     code: z.ZodString;
 }, z.core.$strip>;
 
+// @public
+export interface CreateLoginRequestPayload {
+    code_challenge: string;
+    return_url: string;
+    state: string;
+}
+
 // @public (undocumented)
 export type CreateOrder = Omit<Order, "id" | "order_number" | "order_code" | keyof OptionalTimestamp | "applied_promotions" | "shipping_method_name" | "shipping_city_name" | "shipping_ward_name" | "shipping_carrier" | "shipment" | "can_cancel" | "tax" | ServerComputedOrderAmounts | "source" | "created_by"> & Partial<Pick<Order, ServerComputedOrderAmounts>> & {
     shipping_method_id?: Id | null;
@@ -1895,6 +1908,14 @@ export const ENTRY_HANDLE_PATTERN: RegExp;
 export function entryDisplayName(definition: Pick<MetaobjectDefinitionShape, "display_name_key">, fields: Record<string, unknown>, handle: string): string;
 
 // @public (undocumented)
+export interface ExchangeLoginCodePayload {
+    // (undocumented)
+    code: string;
+    // (undocumented)
+    code_verifier: string;
+}
+
+// @public (undocumented)
 export type FileKind = "image" | "video" | "document";
 
 // @public
@@ -2290,6 +2311,12 @@ export interface LoginPayload {
     email: string;
     // (undocumented)
     password: string;
+}
+
+// @public (undocumented)
+export interface LoginRequest {
+    expires_in: number;
+    url: string;
 }
 
 // @public (undocumented)
@@ -4354,6 +4381,7 @@ export const PromotionWithDiscountSchema: z.ZodObject<{
 export interface PublicAuthConfig {
     // (undocumented)
     google_enabled: boolean;
+    hosted_login?: boolean;
     // (undocumented)
     otp_enabled: boolean;
     // (undocumented)

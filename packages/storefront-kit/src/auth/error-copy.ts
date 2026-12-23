@@ -77,6 +77,8 @@ const ERROR_COPY: Record<string, string> = {
   AUTH_STORE_MISMATCH:
     "Phiên đăng nhập không thuộc cửa hàng này. Vui lòng đăng nhập lại.",
   AUTH_EMAIL_TAKEN: "Email này đã được sử dụng.",
+  AUTH_HOSTED_LOGIN_REQUIRED:
+    "Vui lòng tải lại trang để đăng nhập trên trang đăng nhập EcomWeb.",
 
   ACCESS_DENIED: "Bạn không có quyền thực hiện thao tác này.",
   VALIDATION_FAILED: "Thông tin chưa hợp lệ. Vui lòng kiểm tra lại.",

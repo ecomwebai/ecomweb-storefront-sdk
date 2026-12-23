@@ -5,9 +5,12 @@ import type {
   ChangeEmailResult,
   ChangePasswordPayload,
   ChangedResult,
+  CreateLoginRequestPayload,
   CurrentIdentity,
+  ExchangeLoginCodePayload,
   GoogleAuthUrl,
   LoginPayload,
+  LoginRequest,
   PublicAuthConfig,
   RegisterPayload,
   RegisterResult,
@@ -210,6 +213,41 @@ export class AuthApi {
     return this.http.post<AuthResult>(
       this.publicPath("google/exchange"),
       { code },
+      undefined,
+    );
+  }
+
+  /**
+   * Starts a sign-in on the hosted EcomWeb login page. Redirect the shopper's
+   * browser to the returned URL; it comes back to `return_url` with a `code`
+   * and your `state`. Needs the secret key, so call it from a server.
+   *
+   * @param payload - where to come back to, the state and the PKCE challenge
+   * @returns The login page's address, as the raw {@link ApiResponse}; it does not throw, so check `success`
+   */
+  async createLoginRequest(
+    payload: CreateLoginRequestPayload,
+  ): Promise<ApiResponse<LoginRequest>> {
+    return this.http.post<LoginRequest>(
+      this.publicPath("login-requests"),
+      payload,
+      undefined,
+    );
+  }
+
+  /**
+   * Exchanges the login page's one-time code for a session. Check that the
+   * returned `state` is the one this browser started with first.
+   *
+   * @param payload - the code and the PKCE verifier
+   * @returns The auth result with the token pair, as the raw {@link ApiResponse}; it does not throw, so check `success`
+   */
+  async exchangeLoginCode(
+    payload: ExchangeLoginCodePayload,
+  ): Promise<ApiResponse<AuthResult>> {
+    return this.http.post<AuthResult>(
+      this.publicPath("login-requests/exchange"),
+      payload,
       undefined,
     );
   }

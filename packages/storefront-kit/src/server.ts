@@ -22,7 +22,8 @@ export type {
 } from "./server/routes";
 export { getServerSdk } from "./api/server-sdk";
 export type { EcomwebSdk, EcomwebServerSdk } from "@ecomweb/sdk";
-export { hasCustomerSession } from "./auth/session";
+export { hasCustomerSession, usesHostedLogin } from "./auth/session";
+export { forwardedForHeader } from "./auth/client-ip";
 export { parseServerConfig, serverConfig } from "./config/server";
 export { resolveRootStoreRef } from "./store-scope/root";
 export { readThemePreviewToken } from "./theme/read-preview-token";

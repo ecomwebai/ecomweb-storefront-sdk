@@ -1,5 +1,17 @@
 # @ecomweb/sdk
 
+## 0.23.0
+
+### Minor Changes
+
+- 6c49a54: Shoppers can sign in on the hosted EcomWeb login page (an email code or Google, with bot protection), once it is turned on for the store.
+  - Two new auth routes, served by the `createAuthRoutes` handler you already have: `/api/auth/start?next=/path` sends the browser to the login page, and `/api/auth/callback` brings it back signed in.
+  - `usesHostedLogin(storeRef)` from `@ecomweb/storefront-kit/server` says whether the store uses the page. When it does, `/login`, `/register` and `/forgot-password` should navigate the browser to `storeApiPath(storeRef, "auth/start")` instead of showing a form.
+  - `forwardedForHeader(headers)` from `@ecomweb/storefront-kit/server` gives the headers that pass the shopper's address to the API.
+  - The SDK adds `auth.createLoginRequest`, `auth.exchangeLoginCode` and `hosted_login` on the auth config.
+
+  A site that keeps its own forms works as before until EcomWeb closes the older sign-in routes; they then answer 403 `AUTH_HOSTED_LOGIN_REQUIRED`.
+
 ## 0.22.0
 
 ### Minor Changes

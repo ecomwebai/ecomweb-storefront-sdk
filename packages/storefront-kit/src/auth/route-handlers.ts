@@ -8,14 +8,17 @@ import {
   authCookiePath,
   clearAuthCookies,
   clearEmailBindingCookie,
+  clearLoginAttemptCookie,
   clearOAuthNonceCookie,
   emailBindingCookieName,
   isHostMappedRequest,
   oauthNonceCookieName,
   readAuthCookies,
+  readLoginAttemptCookie,
   writeAuthCookies,
   storeBasePathFor,
   writeEmailBindingCookie,
+  writeLoginAttemptCookie,
   writeOAuthNonceCookie,
 } from "./cookies";
 import type {
@@ -46,17 +49,20 @@ function fail(status: number, message: string, code?: string) {
  * enumerated rather than inferred so that adding an action forces a decision
  * here; an action missing from this map is a 404, not a silent GET.
  *
- * GET is limited to the two reads the client polls (`config`, `session`) and
- * the two halves of the OAuth hand-off: `google/url` is a read, and
- * `google/complete` is the browser's landing spot in a redirect chain, so it
- * cannot be anything else. It carries its own browser binding instead — see
- * the nonce cookie below.
+ * GET is limited to the two reads the client polls (`config`, `session`), the
+ * two halves of the OAuth hand-off (`google/url`, a read, and
+ * `google/complete`) and the two of the hosted login page (`start`,
+ * `callback`). The browser navigates to `start` and lands on the other two in
+ * a redirect chain, so they cannot be anything else. The landing spots carry
+ * their own browser binding instead: see the nonce and login cookies below.
  */
 const AUTH_ACTION_METHOD = {
   config: "GET",
   session: "GET",
   "google/url": "GET",
   "google/complete": "GET",
+  start: "GET",
+  callback: "GET",
 
   register: "POST",
   login: "POST",
@@ -87,6 +93,39 @@ type AuthAction = keyof typeof AUTH_ACTION_METHOD;
  */
 const OAUTH_NONCE_PARAM = "sf_oauth";
 const OAUTH_NEXT_PARAM = "next";
+
+/** Random and URL-safe: 43 characters, as PKCE wants of a verifier. */
+function randomToken(): string {
+  return base64Url(globalThis.crypto.getRandomValues(new Uint8Array(32)));
+}
+
+function base64Url(bytes: Uint8Array): string {
+  return btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
+}
+
+async function pkceChallenge(verifier: string): Promise<string> {
+  const digest = await globalThis.crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(verifier)
+  );
+  return base64Url(new Uint8Array(digest));
+}
+
+/** `next` rides in a cookie, which browsers drop whole past 4 KB. */
+const MAX_NEXT_LENGTH = 2000;
+
+/**
+ * A redirect that sets or spends one-time values: never from a cache. A
+ * browser may otherwise reuse one and land on a used login request.
+ */
+function redirectOnce(target: string | URL): NextResponse {
+  const response = NextResponse.redirect(target);
+  response.headers.set("cache-control", "no-store");
+  return response;
+}
 
 /** Tokens go into cookies and never into the response body. */
 function withSession(
@@ -495,6 +534,85 @@ export async function handleAuthRoute(
       );
       clearOAuthNonceCookie(response, storeRef, cookiePath);
 
+      return response;
+    }
+
+    case "start": {
+      // To the hosted login page. The browser navigates here (a link or
+      // `location`), never fetches: the answer is a redirect to another site.
+      const here = publicNextUrl(request).toString();
+      const base = storeBasePathFor(request, storeRef);
+      const wanted = safeRedirectPath(
+        request.nextUrl.searchParams.get("next"),
+        here
+      );
+      const attempt = {
+        state: randomToken(),
+        verifier: randomToken(),
+        next: wanted.length > MAX_NEXT_LENGTH ? "/" : wanted,
+      };
+
+      const res = await auth.createLoginRequest({
+        return_url: new URL(`${base}/api/auth/callback`, here).toString(),
+        state: attempt.state,
+        code_challenge: await pkceChallenge(attempt.verifier),
+      });
+      if (!res.success || !res.data?.url) {
+        return redirectOnce(
+          new URL(`${base}/auth/error?error=login_unavailable`, here)
+        );
+      }
+
+      const response = redirectOnce(res.data.url);
+      writeLoginAttemptCookie(response, storeRef, attempt, cookiePath);
+      return response;
+    }
+
+    case "callback": {
+      // Back from the hosted login page with a one-time code. Like
+      // `google/complete`, it is redeemed here so no token reaches the URL.
+      const here = publicNextUrl(request).toString();
+      const base = storeBasePathFor(request, storeRef);
+      const attempt = readLoginAttemptCookie(
+        request.cookies,
+        storeRef,
+        cookiePath
+      );
+      const code = request.nextUrl.searchParams.get("code");
+      const state = request.nextUrl.searchParams.get("state");
+
+      // No cookie, or another state: this browser did not start this sign-in,
+      // and the code may be for someone else's account. Never redeem it.
+      const res =
+        code && attempt && state === attempt.state
+          ? await auth.exchangeLoginCode({
+              code,
+              code_verifier: attempt.verifier,
+            })
+          : null;
+
+      if (!res?.success || !res.data?.access_token || !res.data.refresh_token) {
+        const response = redirectOnce(
+          new URL(`${base}/auth/error?error=login_failed`, here)
+        );
+        clearLoginAttemptCookie(response, storeRef, cookiePath);
+        return response;
+      }
+
+      const target = safeRedirectPath(attempt!.next, here);
+      const response = redirectOnce(
+        new URL(target === "/" ? `${base}/` : target, here)
+      );
+      writeAuthCookies(
+        response,
+        storeRef,
+        {
+          access_token: res.data.access_token,
+          refresh_token: res.data.refresh_token,
+        },
+        cookiePath
+      );
+      clearLoginAttemptCookie(response, storeRef, cookiePath);
       return response;
     }
 
